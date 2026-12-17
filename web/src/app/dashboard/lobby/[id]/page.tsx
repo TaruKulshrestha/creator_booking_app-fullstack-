@@ -1,11 +1,9 @@
-import { ComingSoon } from '@/components/dashboard/coming-soon';
+import type { Metadata } from 'next';
+import { Lobby } from './lobby';
 
-// Replaced by the call lobby in Phase 5.
-export default function LobbyPage() {
-  return (
-    <ComingSoon
-      title="Call lobby"
-      text="Your countdown, guest details and the Join call button will live here."
-    />
-  );
+export const metadata: Metadata = { title: 'Call lobby' };
+
+export default async function LobbyPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  return <Lobby id={id} />;
 }

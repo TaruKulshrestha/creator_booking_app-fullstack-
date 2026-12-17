@@ -1,0 +1,85 @@
+import { api } from './api';
+import type { CallMode } from './types';
+
+export interface PublicCreator {
+  name: string;
+  username: string;
+  bio: string;
+  category: string;
+  avatarUrl: string | null;
+  theme: { accent: string };
+  timezone: string;
+}
+
+export interface PublicCallType {
+  id: string;
+  title: string;
+  description: string;
+  durationMin: number;
+  priceInr: number;
+  mode: CallMode;
+}
+
+export interface PublicProfile {
+  creator: PublicCreator;
+  callTypes: PublicCallType[];
+}
+
+export interface Slot {
+  startAt: string;
+  endAt: string;
+}
+
+export interface GuestDetails {
+  name: string;
+  email: string;
+  company: string;
+  note: string;
+}
+
+export interface CreatedBooking {
+  id: string;
+  title: string;
+  startAt: string;
+  endAt: string;
+  durationMin: number;
+  priceInr: number;
+  status: string;
+  guestEmail: string;
+  creatorName: string;
+}
+
+const base = (u: string) => `/public/${encodeURIComponent(u)}`;
+
+export const publicApi = {
+  days: (username: string, callTypeId: string, tz: string, days = 14) =>
+    api<{ timezone: string; days: { date: string; available: boolean; slots: number }[] }>(
+      `${base(username)}/days?callTypeId=${callTypeId}&days=${days}&tz=${encodeURIComponent(tz)}`,
+      { auth: false },
+    ),
+  slots: (username: string, callTypeId: string, date: string, tz: string) =>
+    api<Slot[]>(
+      `${base(username)}/slots?callTypeId=${callTypeId}&date=${date}&tz=${encodeURIComponent(tz)}`,
+      {
+        auth: false,
+      },
+    ),
+  book: (username: string, body: { callTypeId: string; startAt: string; guest: GuestDetails }) =>
+    api<{ booking: CreatedBooking }>(`${base(username)}/bookings`, {
+      method: 'POST',
+      body,
+      auth: false,
+    }),
+};
+
+/** Server-side fetch (React Server Components): talks to Express directly. */
+export async function fetchPublicProfile(username: string): Promise<PublicProfile | null> {
+  if (!/^[a-z0-9_]{3,20}$/i.test(username)) return null;
+  const apiUrl = process.env.API_URL ?? 'http://localhost:4000';
+  const res = await fetch(`${apiUrl}/api/public/${encodeURIComponent(username.toLowerCase())}`, {
+    next: { revalidate: 30 },
+  });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`Failed to load creator (${res.status})`);
+  return res.json();
+}

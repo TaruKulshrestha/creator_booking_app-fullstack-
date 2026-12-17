@@ -1,11 +1,8 @@
-import { ComingSoon } from '@/components/dashboard/coming-soon';
+import type { Metadata } from 'next';
+import { SettingsView } from './settings-view';
 
-// Replaced by the full settings page in Phase 5.
+export const metadata: Metadata = { title: 'Settings' };
+
 export default function SettingsPage() {
-  return (
-    <ComingSoon
-      title="Settings"
-      text="Edit your profile, accent colour and password, or log out of all devices."
-    />
-  );
+  return <SettingsView />;
 }

@@ -7,6 +7,7 @@ import { Avatar, Drawer, Logo } from '@/components/ui';
 import { useUser } from '@/components/auth/auth-provider';
 import { NavGuardProvider } from './nav-guard';
 import { Sidebar } from './sidebar';
+import { CallNotifier } from '@/components/calls/call-notifier';
 
 export function DashboardShell({ children }: { children: React.ReactNode }) {
   const user = useUser();
@@ -49,6 +50,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         </Drawer>
 
         <div className="lg:pl-[260px]">
+          <CallNotifier />
           <main id="main" className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
             {children}
           </main>

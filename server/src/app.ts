@@ -13,6 +13,7 @@ import { limiter } from './middleware/rateLimit';
 import { availabilityRouter } from './routes/availability';
 import { callTypesRouter } from './routes/callTypes';
 import { bookingsRouter } from './routes/bookings';
+import { publicRouter } from './routes/public';
 import './types';
 
 export interface AppOptions {
@@ -59,6 +60,7 @@ export function createApp({ ipLimits = !env.isTest }: AppOptions = {}) {
   api.use('/availability', availabilityRouter());
   api.use('/call-types', callTypesRouter());
   api.use('/bookings', bookingsRouter());
+  api.use('/public', publicRouter({ ipLimits }));
   app.use('/api', api);
 
   app.use(notFoundHandler);
