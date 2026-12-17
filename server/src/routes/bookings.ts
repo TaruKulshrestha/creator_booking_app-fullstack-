@@ -7,6 +7,8 @@ import { User } from '../models/User';
 import { requireAuth } from '../middleware/auth';
 import { validate } from '../lib/validate';
 import { conflict, forbidden, notFound } from '../lib/errors';
+import { dateSchema } from '../lib/time';
+import { dayWindow } from '../lib/slots';
 import { meetingUrlFor } from '../lib/meeting';
 import { deliver, sendEmail } from '../lib/notify';
 
@@ -152,6 +154,54 @@ export function bookingsRouter() {
     res.json({ booking: b ? serializeBooking(b, now) : null, serverTime: now });
   });
 
+  /** Cancel every confirmed future call, or only those on one day (creator's time zone). */
+  r.post(
+    '/cancel-all',
+    validate({
+      body: z.object({
+        date: dateSchema.optional(),
+        reason: z
+          .string()
+          .trim()
+          .min(1, 'Add a reason')
+          .max(500, 'Reason must be 500 characters or less'),
+      }),
+    }),
+    async (req, res) => {
+      const { date, reason } = req.body as { date?: string; reason: string };
+      const now = new Date();
+      const filter: Record<string, unknown> = {
+        creatorId: req.userId,
+        status: 'confirmed',
+        startAt: { $gt: now },
+      };
+      if (date) {
+        const user = await User.findById(req.userId).select('timezone');
+        const w = dayWindow(date, user?.timezone || 'Asia/Kolkata');
+        filter.startAt = { $gt: new Date(Math.max(now.getTime(), w.start.getTime())), $lt: w.end };
+      }
+      const targets = await Booking.find(filter).select('_id');
+      const ids = targets.map((t) => t._id);
+      // Conditional on status so a call accepted or changed meanwhile is never touched twice
+      const result = await Booking.updateMany(
+        { _id: { $in: ids }, status: 'confirmed' },
+        {
+          $set: { status: 'cancelled', cancelReason: reason, cancelledBy: 'creator' },
+          $push: { history: { status: 'cancelled', at: now, note: reason } },
+        },
+      );
+      const cancelled = await Booking.find({ _id: { $in: ids }, status: 'cancelled' });
+      for (const b of cancelled) {
+        void notifyGuest(
+          b,
+          `Your call "${b.title}" was cancelled`,
+          `Your call was cancelled. Reason: ${reason}`,
+        );
+      }
+      res.json({ cancelled: result.modifiedCount });
+    },
+  );
+
   r.get('/:id', async (req, res) => {
     const b = await ownBooking(String(req.params.id), req.userId!);
     res.json({ booking: serializeBooking(b) });
@@ -245,6 +295,7 @@ export function bookingsRouter() {
       if (b.endAt <= new Date()) throw conflict('CALL_ENDED', 'This call has already ended');
       b.status = 'cancelled';
       b.cancelReason = req.body.reason;
+      b.cancelledBy = 'creator';
       pushHistory(b, 'cancelled', req.body.reason);
       await b.save();
       void notifyGuest(

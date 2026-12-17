@@ -6,9 +6,21 @@ const TZ = 'Asia/Kolkata';
 // Monday 1 March 2027, 08:00 IST
 const NOW = DateTime.fromISO('2027-03-01T08:00', { zone: TZ }).toJSDate();
 
-const rules = (over: Partial<SlotRules> = {}): SlotRules => ({
-  timezone: TZ,
+const BASE_RULES: SlotRules['rules'] = {
   minNoticeHours: 4,
+  bookingWindowDays: 60,
+  bufferBeforeMin: 0,
+  bufferAfterMin: 0,
+  maxCallsPerDay: null,
+  slotIntervalMin: null,
+};
+
+const rules = (
+  over: Partial<Omit<SlotRules, 'rules'>> = {},
+  ruleOver: Partial<SlotRules['rules']> = {},
+): SlotRules => ({
+  timezone: TZ,
+  rules: { ...BASE_RULES, ...ruleOver },
   weekly: Array.from({ length: 7 }, (_, day) => ({
     day,
     enabled: day < 5,
@@ -74,7 +86,7 @@ describe('slot engine', () => {
   it('respects minimum notice', () => {
     // now 08:00 + 4h notice → nothing before 12:00 today
     expect(times(slotsOn('2027-03-01'))).toEqual(['12:00', '12:30']);
-    expect(times(slotsOn('2027-03-01', { r: rules({ minNoticeHours: 24 }) }))).toEqual([]);
+    expect(times(slotsOn('2027-03-01', { r: rules({}, { minNoticeHours: 24 }) }))).toEqual([]);
   });
 
   it('skips disabled weekdays and unavailable date ranges', () => {

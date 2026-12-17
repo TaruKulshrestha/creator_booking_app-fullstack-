@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import request from 'supertest';
+import { DEFAULT_RULES } from '../src/lib/slots';
 import { makeApp, registerUser } from './helpers';
 
 const app = makeApp();
@@ -43,7 +44,7 @@ describe('availability', () => {
       .set(auth(token))
       .send({
         timezone: 'Europe/London',
-        minNoticeHours: 12,
+        rules: { ...DEFAULT_RULES, minNoticeHours: 12 },
         weekly: week({
           2: {
             enabled: true,
@@ -96,7 +97,7 @@ describe('availability', () => {
       .set(auth(token))
       .send({
         timezone: 'Asia/Kolkata',
-        minNoticeHours: 4,
+        rules: { ...DEFAULT_RULES, minNoticeHours: 4 },
         weekly: week(overrides),
         unavailable: [],
       });
@@ -112,7 +113,7 @@ describe('availability', () => {
         .set(auth(token))
         .send({
           timezone: 'Asia/Kolkata',
-          minNoticeHours: 4,
+          rules: { ...DEFAULT_RULES, minNoticeHours: 4 },
           weekly: week(),
           unavailable: [],
           ...body,
@@ -121,7 +122,7 @@ describe('availability', () => {
       400,
     );
     expect((await send({ timezone: 'Mars/Olympus' })).status).toBe(400);
-    expect((await send({ minNoticeHours: 3 })).status).toBe(400);
+    expect((await send({ rules: { ...DEFAULT_RULES, minNoticeHours: 3 } })).status).toBe(400);
     expect((await send({ weekly: week().slice(0, 6) })).status).toBe(400);
   });
 

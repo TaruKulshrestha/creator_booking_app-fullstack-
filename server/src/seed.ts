@@ -4,6 +4,7 @@
  */
 import mongoose from 'mongoose';
 import { DateTime } from 'luxon';
+import { DEFAULT_RULES } from './lib/slots';
 import { env } from './config/env';
 import { User } from './models/User';
 import { Otp } from './models/Otp';
@@ -78,7 +79,7 @@ async function main() {
   await Availability.create({
     creatorId: creator._id,
     timezone: TZ,
-    minNoticeHours: 4,
+    rules: { ...DEFAULT_RULES, maxCallsPerDay: 5 },
     weekly: Array.from({ length: 7 }, (_, day) => ({
       day,
       enabled: day < 6,

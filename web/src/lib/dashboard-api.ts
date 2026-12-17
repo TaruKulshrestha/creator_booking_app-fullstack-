@@ -26,6 +26,11 @@ export const bookingsApi = {
     api<{ booking: Booking }>(`/bookings/${id}/undo-decline`, { method: 'POST' }),
   cancel: (id: string, reason: string) =>
     api<{ booking: Booking }>(`/bookings/${id}/cancel`, { method: 'POST', body: { reason } }),
+  cancelAll: (reason: string, date?: string) =>
+    api<{ cancelled: number }>('/bookings/cancel-all', {
+      method: 'POST',
+      body: date ? { reason, date } : { reason },
+    }),
   complete: (id: string) =>
     api<{ booking: Booking }>(`/bookings/${id}/complete`, { method: 'POST' }),
 };

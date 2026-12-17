@@ -3,17 +3,20 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { CalendarCheck, Inbox, History, Settings2, Share2 } from 'lucide-react';
+import { CalendarCheck, CalendarX2, Inbox, History, Settings2, Share2 } from 'lucide-react';
 import { Button, EmptyState, Skeleton, Tabs, buttonVariants, toast } from '@/components/ui';
 import { useUser } from '@/components/auth/auth-provider';
 import { PageHeader } from '@/components/dashboard/page-header';
 import { BookingRow } from '@/components/bookings/booking-row';
 import { BookingDrawer } from '@/components/bookings/booking-drawer';
-import { CancelModal, DeclineModal } from '@/components/bookings/modals';
+import { CancelAllModal, CancelModal, DeclineModal } from '@/components/bookings/modals';
 import { SetupHero } from '@/components/bookings/setup-hero';
 import { useBookingActions } from '@/components/bookings/use-booking-actions';
 import { copyText } from '@/components/profile/copy-button';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useBookings, useCallTypes, useSummary } from '@/hooks/queries';
+import { errorMessage } from '@/lib/api';
+import { bookingsApi, qk } from '@/lib/dashboard-api';
 import { useNow } from '@/hooks/use-now';
 import { publicPageUrl } from '@/lib/constants';
 import { dateKey, relativeDayLabel } from '@/lib/format';
@@ -74,6 +77,27 @@ export function BookingsView() {
   const [viewing, setViewing] = useState<Booking | null>(null);
   const [declining, setDeclining] = useState<Booking | null>(null);
   const [cancelling, setCancelling] = useState<Booking | null>(null);
+  const [cancelAll, setCancelAll] = useState<{
+    date?: string;
+    bookings: Booking[];
+    title: string;
+  } | null>(null);
+  const qc = useQueryClient();
+
+  const cancelAllMutation = useMutation({
+    mutationFn: ({ reason, date }: { reason: string; date?: string }) =>
+      bookingsApi.cancelAll(reason, date),
+    onSuccess: ({ cancelled }) => {
+      toast.success(`${cancelled} call${cancelled === 1 ? '' : 's'} cancelled`);
+      setCancelAll(null);
+    },
+    onError: (err) => toast.error(errorMessage(err)),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: qk.allBookings });
+      void qc.invalidateQueries({ queryKey: qk.summary });
+      void qc.invalidateQueries({ queryKey: qk.next });
+    },
+  });
 
   const setTab = (t: BookingTab) => router.replace(`${pathname}?tab=${t}`, { scroll: false });
   const items = useMemo(() => list.data?.pages.flatMap((p) => p.items) ?? [], [list.data]);
@@ -110,6 +134,18 @@ export function BookingsView() {
   }, [items, tab, tz]);
 
   const empty = EMPTY[tab];
+  // Only calls that haven't started can be cancelled in bulk
+  const future = (list: Booking[]) => list.filter((b) => +new Date(b.startAt) > now);
+  const callsLabel = (n: number) => `${n} upcoming call${n === 1 ? '' : 's'}`;
+  const openCancelAll = (list: Booking[], date?: string, day?: string) => {
+    const f = future(list);
+    setCancelAll({
+      date,
+      bookings: f,
+      title: day ? `Cancel ${callsLabel(f.length)} on ${day}?` : `Cancel ${callsLabel(f.length)}?`,
+    });
+  };
+  const allFuture = tab === 'upcoming' ? future(items) : [];
 
   return (
     <>
@@ -118,6 +154,11 @@ export function BookingsView() {
         subtitle="Requests, upcoming calls and your call history"
         actions={
           <>
+            {allFuture.length > 0 && (
+              <Button variant="secondary" onClick={() => openCancelAll(items)}>
+                <CalendarX2 className="h-4 w-4 text-red-600" aria-hidden /> Cancel all calls
+              </Button>
+            )}
             <Link
               href="/dashboard/bookings/settings"
               className={buttonVariants({ variant: 'secondary' })}
@@ -175,9 +216,27 @@ export function BookingsView() {
                   key={dateKey(group[0].startAt, tz)}
                   aria-label={relativeDayLabel(group[0].startAt, tz)}
                 >
-                  <h3 className="border-b border-slate-100 bg-slate-50/70 px-5 py-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    {relativeDayLabel(group[0].startAt, tz)}
-                  </h3>
+                  <div className="flex items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/70 px-5 py-1.5">
+                    <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      {relativeDayLabel(group[0].startAt, tz)}
+                    </h3>
+                    {future(group).length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openCancelAll(
+                            group,
+                            dateKey(group[0].startAt, tz),
+                            relativeDayLabel(group[0].startAt, tz),
+                          )
+                        }
+                        className="rounded-md px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50"
+                        aria-label={`Cancel all calls on ${relativeDayLabel(group[0].startAt, tz)}`}
+                      >
+                        Cancel all calls
+                      </button>
+                    )}
+                  </div>
                   <ul className="divide-y divide-slate-100">
                     {group.map((b) => row(b, 'upcoming'))}
                   </ul>
@@ -213,6 +272,14 @@ export function BookingsView() {
           if (declining) actions.decline.mutate({ booking: declining, reason, note });
           setDeclining(null);
         }}
+      />
+      <CancelAllModal
+        bookings={cancelAll?.bookings ?? null}
+        title={cancelAll?.title ?? ''}
+        tz={tz}
+        busy={cancelAllMutation.isPending}
+        onClose={() => setCancelAll(null)}
+        onConfirm={(reason) => cancelAllMutation.mutate({ reason, date: cancelAll?.date })}
       />
       <CancelModal
         booking={cancelling}

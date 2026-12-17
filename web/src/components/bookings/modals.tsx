@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Button, FieldError, Label, Modal, Textarea } from '@/components/ui';
 import type { Booking, DeclineReason } from '@/lib/types';
 import { cn } from '@/lib/cn';
+import { formatSlot } from '@/lib/format';
 import { DECLINE_REASONS } from './parts';
 
 export function DeclineModal({
@@ -165,6 +166,94 @@ export function CancelModal({
           placeholder="Something came up and I can't make it. Please book another slot."
         />
         <FieldError id="cancel-error">{error}</FieldError>
+      </form>
+    </Modal>
+  );
+}
+
+export function CancelAllModal({
+  bookings,
+  title,
+  tz,
+  busy,
+  onClose,
+  onConfirm,
+}: {
+  /** null = closed */
+  bookings: Booking[] | null;
+  title: string;
+  tz: string;
+  busy: boolean;
+  onClose: () => void;
+  onConfirm: (reason: string) => void;
+}) {
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState('');
+
+  const close = () => {
+    if (busy) return;
+    setReason('');
+    setError('');
+    onClose();
+  };
+  const submit = () => {
+    if (!reason.trim()) {
+      setError('Add a reason so your guests know what happened');
+      return;
+    }
+    onConfirm(reason.trim());
+  };
+
+  return (
+    <Modal
+      open={!!bookings}
+      onClose={close}
+      title={title}
+      description="Every guest gets a cancellation email with your reason. This can't be undone."
+      footer={
+        <>
+          <Button variant="secondary" onClick={close} disabled={busy}>
+            Keep calls
+          </Button>
+          <Button variant="danger" onClick={submit} loading={busy}>
+            Cancel all calls
+          </Button>
+        </>
+      }
+    >
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit();
+        }}
+      >
+        <ul
+          className="mb-4 max-h-48 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200"
+          aria-label="Calls to cancel"
+        >
+          {(bookings ?? []).map((b) => (
+            <li key={b.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+              <span className="min-w-0 truncate font-medium text-slate-900">{b.guest.name}</span>
+              <span className="shrink-0 text-slate-500">{formatSlot(b.startAt, b.endAt, tz)}</span>
+            </li>
+          ))}
+        </ul>
+        <Label htmlFor="cancel-all-reason">Reason</Label>
+        <Textarea
+          id="cancel-all-reason"
+          rows={3}
+          maxLength={500}
+          value={reason}
+          invalid={!!error}
+          aria-describedby="cancel-all-error"
+          data-autofocus
+          onChange={(e) => {
+            setReason(e.target.value);
+            if (error) setError('');
+          }}
+          placeholder="I'm unwell and need to clear my schedule. Sorry, please book another time."
+        />
+        <FieldError id="cancel-all-error">{error}</FieldError>
       </form>
     </Modal>
   );

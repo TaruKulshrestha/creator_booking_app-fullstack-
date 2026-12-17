@@ -51,9 +51,25 @@ export interface UnavailableRange {
   reason: string;
 }
 
+export interface BookingRules {
+  minNoticeHours: number;
+  bookingWindowDays: number;
+  bufferBeforeMin: number;
+  bufferAfterMin: number;
+  /** null = no limit */
+  maxCallsPerDay: number | null;
+  /** null = same as call duration */
+  slotIntervalMin: number | null;
+  autoAccept: boolean;
+  cancelCutoffHours: number;
+  requireCompany: boolean;
+  requireNote: boolean;
+  noteMinLength: number;
+}
+
 export interface Availability {
   timezone: string;
-  minNoticeHours: number;
+  rules: BookingRules;
   weekly: DayHours[];
   unavailable: UnavailableRange[];
 }
@@ -77,6 +93,7 @@ export interface Booking {
   declineReason: DeclineReason | null;
   declineNote: string;
   cancelReason: string;
+  cancelledBy: 'creator' | 'guest' | null;
   meetingUrl: string | null;
   history: { status: string; at: string; note: string }[];
   createdAt: string;

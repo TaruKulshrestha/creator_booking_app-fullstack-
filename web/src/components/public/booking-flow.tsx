@@ -12,6 +12,7 @@ import { ModeIcon } from '@/components/bookings/parts';
 import { ApiError, errorMessage } from '@/lib/api';
 import {
   publicApi,
+  type BookingForm,
   type CreatedBooking,
   type PublicCallType,
   type PublicCreator,
@@ -217,7 +218,7 @@ function PickTime({
                 aria-selected={isActive}
                 disabled={!d.available}
                 onClick={() => setDate(d.date)}
-                aria-label={`${formatDateKey(d.date)}${d.available ? `, ${d.slots} times available` : ', unavailable'}`}
+                aria-label={`${formatDateKey(d.date)}${d.available ? `, ${d.slots} times available` : d.fullyBooked ? ', fully booked' : ', unavailable'}`}
                 className={cn(
                   'flex w-16 shrink-0 flex-col items-center rounded-xl border py-2.5 transition-colors',
                   isActive && 'border-accent bg-accent text-white',
@@ -231,8 +232,10 @@ function PickTime({
                   {dt.toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' })}
                 </span>
                 <span className="text-xl font-semibold tabular-nums">{dt.getUTCDate()}</span>
-                <span className="text-[11px]">
-                  {dt.toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' })}
+                <span className={cn('text-[11px]', d.fullyBooked && 'font-medium text-slate-500')}>
+                  {d.fullyBooked
+                    ? 'Full'
+                    : dt.toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' })}
                 </span>
               </button>
             );
@@ -295,17 +298,31 @@ function PickTime({
 
 /* ---------------- Step 3 ---------------- */
 
-const detailsSchema = z.object({
-  name: z.string().trim().min(2, 'Enter your name').max(80, 'Name must be 80 characters or less'),
-  email: z.string().trim().pipe(z.email('Enter a valid email address')),
-  company: z.string().trim().max(80, 'Company must be 80 characters or less'),
-  note: z
-    .string()
-    .trim()
-    .min(20, 'Tell them a bit more (at least 20 characters)')
-    .max(500, 'Keep it under 500 characters'),
-});
-type Details = z.infer<typeof detailsSchema>;
+function detailsSchema(form: BookingForm) {
+  return z.object({
+    name: z.string().trim().min(2, 'Enter your name').max(80, 'Name must be 80 characters or less'),
+    email: z.string().trim().pipe(z.email('Enter a valid email address')),
+    company: form.requireCompany
+      ? z
+          .string()
+          .trim()
+          .min(1, 'Enter your company name')
+          .max(80, 'Company must be 80 characters or less')
+      : z.string().trim().max(80, 'Company must be 80 characters or less'),
+    note: form.requireNote
+      ? z
+          .string()
+          .trim()
+          .min(1, 'Add a short note')
+          .min(
+            form.noteMinLength,
+            `Tell them a bit more (at least ${form.noteMinLength} characters)`,
+          )
+          .max(500, 'Keep it under 500 characters')
+      : z.string().trim().max(500, 'Keep it under 500 characters'),
+  });
+}
+type Details = z.infer<ReturnType<typeof detailsSchema>>;
 
 function Summary({
   creator,
@@ -358,10 +375,13 @@ function Summary({
 }
 
 function DetailsForm({
+  form,
   onSubmit,
 }: {
+  form: BookingForm;
   onSubmit: (d: Details, setFieldError: (k: keyof Details, m: string) => void) => Promise<void>;
 }) {
+  const schema = useMemo(() => detailsSchema(form), [form]);
   const {
     register,
     handleSubmit,
@@ -369,7 +389,7 @@ function DetailsForm({
     setError,
     formState: { errors, isSubmitting },
   } = useForm<Details>({
-    resolver: zodResolver(detailsSchema),
+    resolver: zodResolver(schema),
     defaultValues: { name: '', email: '', company: '', note: '' },
   });
   const note = useWatch({ control, name: 'note' }) ?? '';
@@ -408,20 +428,22 @@ function DetailsForm({
         </div>
       </div>
       <div>
-        <Label htmlFor="g-company" optional>
+        <Label htmlFor="g-company" optional={!form.requireCompany}>
           Company
         </Label>
         <Input
           id="g-company"
           autoComplete="organization"
           invalid={!!errors.company}
+          aria-describedby="g-company-err"
+          aria-required={form.requireCompany || undefined}
           {...register('company')}
         />
-        <FieldError>{errors.company?.message}</FieldError>
+        <FieldError id="g-company-err">{errors.company?.message}</FieldError>
       </div>
       <div>
         <div className="mb-1.5 flex items-baseline justify-between">
-          <Label htmlFor="g-note" className="mb-0">
+          <Label htmlFor="g-note" className="mb-0" optional={!form.requireNote}>
             What would you like to discuss?
           </Label>
           <span
@@ -440,8 +462,12 @@ function DetailsForm({
           invalid={!!errors.note}
           aria-describedby="g-note-err"
           placeholder="A little context helps them prepare."
+          aria-required={form.requireNote || undefined}
           {...register('note')}
         />
+        {form.requireNote && form.noteMinLength > 0 && !errors.note && (
+          <p className="mt-1.5 text-xs text-slate-500">At least {form.noteMinLength} characters</p>
+        )}
         <FieldError id="g-note-err">{errors.note?.message}</FieldError>
       </div>
       <FieldError>{errors.root?.message}</FieldError>
@@ -452,7 +478,7 @@ function DetailsForm({
         className="w-full sm:w-auto"
         loading={isSubmitting}
       >
-        Send request
+        {form.autoAccept ? 'Book call' : 'Send request'}
       </Button>
     </form>
   );
@@ -463,9 +489,11 @@ function DetailsForm({
 export function BookingFlow({
   creator,
   callTypes,
+  bookingForm,
 }: {
   creator: PublicCreator;
   callTypes: PublicCallType[];
+  bookingForm: BookingForm;
 }) {
   const qc = useQueryClient();
   const router = useRouter();
@@ -525,10 +553,12 @@ export function BookingFlow({
           <CheckCircle2 className="h-8 w-8 text-emerald-600" aria-hidden />
         </div>
         <h2 className="mt-4 text-2xl text-slate-900" role="status">
-          Request sent!
+          {result.status === 'confirmed' ? "You're booked!" : 'Request sent!'}
         </h2>
         <p className="mt-2 text-slate-600">
-          {first} will confirm within 24 hours. You&apos;ll get an email at{' '}
+          {result.status === 'confirmed'
+            ? `Your call with ${first} is confirmed. The joining link is on the way to `
+            : `${first} will confirm within 24 hours. You'll get an email at `}
           <span className="font-medium text-slate-900">{result.guestEmail}</span>.
         </p>
         <div className="mt-6 rounded-xl bg-slate-50 p-4 text-left text-sm">
@@ -612,7 +642,7 @@ export function BookingFlow({
           className="grid animate-step-in gap-6 lg:grid-cols-[minmax(0,1fr)_300px]"
         >
           <div className="order-2 lg:order-1">
-            <DetailsForm onSubmit={submit} />
+            <DetailsForm form={bookingForm} onSubmit={submit} />
           </div>
           <div className="order-1 lg:order-2">
             <Summary creator={creator} callType={callType} slot={slot} tz={tz} />

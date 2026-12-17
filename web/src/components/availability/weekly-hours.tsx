@@ -56,7 +56,19 @@ function CopyHours({ from, onApply }: { from: number; onApply: (days: number[]) 
       {(close) => (
         <div className="w-56 p-3" role="dialog" aria-label="Copy times to">
           <p className="text-sm font-medium text-slate-900">Copy times to…</p>
-          <div className="mt-3 space-y-2">
+          <div className="mt-3 border-b border-slate-100 pb-2">
+            <Checkbox
+              id={`copy-${from}-all`}
+              label="Select all days"
+              checked={selected.length === 6}
+              onChange={(e) =>
+                setSelected(
+                  e.target.checked ? DAY_NAMES.map((_, d) => d).filter((d) => d !== from) : [],
+                )
+              }
+            />
+          </div>
+          <div className="mt-2 flex flex-col gap-2">
             {DAY_NAMES.map((name, day) =>
               day === from ? null : (
                 <Checkbox
@@ -73,22 +85,10 @@ function CopyHours({ from, onApply }: { from: number; onApply: (days: number[]) 
               ),
             )}
           </div>
-          <div className="mt-3 flex gap-2">
+          <div className="mt-3">
             <Button
               size="sm"
-              variant="ghost"
-              className="flex-1"
-              onClick={() =>
-                setSelected(
-                  selected.length === 6 ? [] : DAY_NAMES.map((_, d) => d).filter((d) => d !== from),
-                )
-              }
-            >
-              {selected.length === 6 ? 'Clear' : 'Select all'}
-            </Button>
-            <Button
-              size="sm"
-              className="flex-1"
+              className="w-full"
               disabled={selected.length === 0}
               onClick={() => {
                 onApply(selected);

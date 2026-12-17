@@ -20,9 +20,35 @@ export interface PublicCallType {
   mode: CallMode;
 }
 
+/** The creator's guest form and approval settings */
+export interface BookingForm {
+  requireCompany: boolean;
+  requireNote: boolean;
+  noteMinLength: number;
+  autoAccept: boolean;
+  cancelCutoffHours: number;
+}
+
+export const DEFAULT_BOOKING_FORM: BookingForm = {
+  requireCompany: false,
+  requireNote: true,
+  noteMinLength: 20,
+  autoAccept: false,
+  cancelCutoffHours: 24,
+};
+
 export interface PublicProfile {
   creator: PublicCreator;
+  bookingForm: BookingForm;
   callTypes: PublicCallType[];
+}
+
+export interface PublicDay {
+  date: string;
+  available: boolean;
+  slots: number;
+  /** Free times exist but the creator's daily limit is reached */
+  fullyBooked: boolean;
 }
 
 export interface Slot {
@@ -53,7 +79,7 @@ const base = (u: string) => `/public/${encodeURIComponent(u)}`;
 
 export const publicApi = {
   days: (username: string, callTypeId: string, tz: string, days = 14) =>
-    api<{ timezone: string; days: { date: string; available: boolean; slots: number }[] }>(
+    api<{ timezone: string; days: PublicDay[] }>(
       `${base(username)}/days?callTypeId=${callTypeId}&days=${days}&tz=${encodeURIComponent(tz)}`,
       { auth: false },
     ),

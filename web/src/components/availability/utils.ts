@@ -1,4 +1,4 @@
-import type { Availability, DayHours, TimeRange } from '@/lib/types';
+import type { Availability, BookingRules, CallType, DayHours, TimeRange } from '@/lib/types';
 
 export const DAY_NAMES = [
   'Monday',
@@ -9,7 +9,72 @@ export const DAY_NAMES = [
   'Saturday',
   'Sunday',
 ];
-export const MIN_NOTICE_OPTIONS = [1, 2, 4, 12, 24];
+export const RULE_OPTIONS = {
+  minNoticeHours: [0, 1, 2, 4, 12, 24, 48],
+  bookingWindowDays: [7, 14, 30, 60, 90],
+  bufferMin: [0, 5, 10, 15, 30],
+  slotIntervalMin: [15, 30, 60],
+  cancelCutoffHours: [1, 2, 6, 12, 24, 48],
+};
+
+export const hoursLabel = (h: number) => (h === 0 ? 'No notice' : `${h} hour${h === 1 ? '' : 's'}`);
+
+/** Errors keyed by rule name, e.g. { bufferAfterMin: "…" } */
+export type RuleErrors = Partial<Record<keyof BookingRules, string>>;
+
+export function validateRules(
+  rules: BookingRules,
+  weekly: DayHours[],
+  callTypes: Pick<CallType, 'title' | 'durationMin' | 'active'>[],
+): RuleErrors {
+  const e: RuleErrors = {};
+  if (rules.minNoticeHours >= rules.bookingWindowDays * 24)
+    e.minNoticeHours = 'Minimum notice must be shorter than the booking window';
+  if (
+    rules.maxCallsPerDay != null &&
+    (!Number.isInteger(rules.maxCallsPerDay) ||
+      rules.maxCallsPerDay < 1 ||
+      rules.maxCallsPerDay > 20)
+  )
+    e.maxCallsPerDay = 'Enter a number from 1 to 20';
+  if (
+    !Number.isInteger(rules.noteMinLength) ||
+    rules.noteMinLength < 0 ||
+    rules.noteMinLength > 200
+  )
+    e.noteMinLength = 'Enter a number from 0 to 200';
+
+  let longest = 0;
+  for (const d of weekly) {
+    if (!d.enabled) continue;
+    for (const s of d.slots) longest = Math.max(longest, toMin(s.end) - toMin(s.start));
+  }
+  const buffers = rules.bufferBeforeMin + rules.bufferAfterMin;
+  const tooLong = callTypes
+    .filter((c) => c.active && c.durationMin + buffers > longest)
+    .sort((a, b) => b.durationMin - a.durationMin)[0];
+  if (tooLong && weekly.some((d) => d.enabled)) {
+    e.bufferAfterMin = `"${tooLong.title}" (${tooLong.durationMin} min) plus ${buffers} min of buffers doesn't fit in any of your weekly hours`;
+  }
+  return e;
+}
+
+/** "People can book 2 hours to 30 days ahead, with 10 min after each call, up to 5 calls a day." */
+export function rulesSummary(r: BookingRules) {
+  const notice =
+    r.minNoticeHours === 0
+      ? `People can book up to ${r.bookingWindowDays} days ahead`
+      : `People can book ${hoursLabel(r.minNoticeHours)} to ${r.bookingWindowDays} days ahead`;
+  const buffers = [
+    r.bufferBeforeMin ? `${r.bufferBeforeMin} min before` : '',
+    r.bufferAfterMin ? `${r.bufferAfterMin} min after` : '',
+  ].filter(Boolean);
+  const parts = [notice];
+  if (buffers.length) parts.push(`with ${buffers.join(' and ')} each call`);
+  if (r.maxCallsPerDay)
+    parts.push(`up to ${r.maxCallsPerDay} call${r.maxCallsPerDay === 1 ? '' : 's'} a day`);
+  return `${parts.join(', ')}.`;
+}
 
 /** "00:00" … "23:45" in 15 minute steps */
 export const TIME_OPTIONS = Array.from({ length: 96 }, (_, i) => {

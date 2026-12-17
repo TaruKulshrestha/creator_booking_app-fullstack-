@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { Avatar } from '@/components/ui';
 import { BookingFlow } from '@/components/public/booking-flow';
 import { ShareButton } from '@/components/public/share-button';
-import { fetchPublicProfile } from '@/lib/public-api';
+import { DEFAULT_BOOKING_FORM, fetchPublicProfile } from '@/lib/public-api';
 import { LogoMark } from '@/components/ui/logo';
 import Link from 'next/link';
 
@@ -73,7 +73,11 @@ export default async function CreatorPage({ params }: Props) {
       </header>
 
       <main className="mx-auto max-w-4xl px-4 pb-16 pt-8 sm:px-6">
-        <BookingFlow creator={creator} callTypes={callTypes} />
+        <BookingFlow
+          creator={creator}
+          callTypes={callTypes}
+          bookingForm={profile.bookingForm ?? DEFAULT_BOOKING_FORM}
+        />
       </main>
 
       <footer className="pb-10 text-center">

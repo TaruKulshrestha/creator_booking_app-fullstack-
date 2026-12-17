@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { DateTime } from 'luxon';
 import { makeApp, registerUser } from './helpers';
+import { DEFAULT_RULES, type BookingRules } from '../src/lib/slots';
 
 const app = makeApp();
 const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
 
 /** An onboarded creator with Mon–Fri 10:00–13:00 IST and one 30 min call type */
-async function creator(username = 'aanya') {
+async function creator(username = 'aanya', rules: Partial<BookingRules> = {}) {
   const { token } = await registerUser(app, `${username}@example.com`);
   await request(app)
     .patch('/api/me/profile')
@@ -23,7 +24,7 @@ async function creator(username = 'aanya') {
     .set(auth(token))
     .send({
       timezone: 'Asia/Kolkata',
-      minNoticeHours: 1,
+      rules: { ...DEFAULT_RULES, minNoticeHours: 1, bufferAfterMin: 0, ...rules },
       weekly: Array.from({ length: 7 }, (_, day) => ({
         day,
         enabled: day < 5,
@@ -170,7 +171,7 @@ describe('public booking page', () => {
           .post('/api/public/aanya/bookings')
           .send({ callTypeId, startAt: odd, guest })
       ).body.error.code,
-    ).toBe('SLOT_TAKEN');
+    ).toBe('OUTSIDE_BOOKING_RULES');
 
     const night = DateTime.fromISO(`${date}T22:00`, { zone: 'Asia/Kolkata' }).toUTC().toISO();
     expect(
@@ -179,7 +180,7 @@ describe('public booking page', () => {
           .post('/api/public/aanya/bookings')
           .send({ callTypeId, startAt: night, guest })
       ).status,
-    ).toBe(409);
+    ).toBe(400);
 
     const [slot] = (
       await request(app).get(`/api/public/aanya/slots?callTypeId=${callTypeId}&date=${date}`)
@@ -192,10 +193,15 @@ describe('public booking page', () => {
         guest: { ...guest, email: 'nope', note: 'too short' },
       });
     expect(bad.status).toBe(400);
-    expect(Object.keys(bad.body.error.details.fields).sort()).toEqual([
-      'guest.email',
-      'guest.note',
-    ]);
+    expect(Object.keys(bad.body.error.details.fields)).toEqual(['guest.email']);
+
+    const short = await request(app)
+      .post('/api/public/aanya/bookings')
+      .send({ callTypeId, startAt: slot.startAt, guest: { ...guest, note: 'too short' } });
+    expect(short.status).toBe(400);
+    expect(short.body.error.details.fields).toEqual({
+      'guest.note': 'Tell them a bit more (at least 20 characters)',
+    });
   });
 
   it('rate limits booking creation to 5 per hour per IP when enabled', async () => {

@@ -5,21 +5,23 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { CalendarOff, Check, ChevronLeft, Plus, X } from 'lucide-react';
-import { Button, Label, Modal, Select, Skeleton, Tabs, toast } from '@/components/ui';
+import { Button, Label, Modal, Select, Skeleton, Switch, Tabs, toast } from '@/components/ui';
 import { useAuth } from '@/components/auth/auth-provider';
 import { PageHeader } from '@/components/dashboard/page-header';
 import { useNavGuard } from '@/components/dashboard/nav-guard';
 import { WeeklyHours } from '@/components/availability/weekly-hours';
 import { RangeCalendarModal } from '@/components/availability/range-calendar-modal';
 import {
-  MIN_NOTICE_OPTIONS,
   hasErrors,
   sameAvailability,
+  validateRules,
   validateWeekly,
+  type RuleErrors,
 } from '@/components/availability/utils';
+import { BookingRulesCard } from '@/components/availability/booking-rules';
 import { CallTypesManager } from '@/components/pricing/call-types-manager';
-import { useAvailability } from '@/hooks/queries';
-import { authApi, errorMessage } from '@/lib/api';
+import { useAvailability, useCallTypes } from '@/hooks/queries';
+import { ApiError, authApi, errorMessage } from '@/lib/api';
 import { availabilityApi, qk } from '@/lib/dashboard-api';
 import { formatDateRange, tzLabel } from '@/lib/format';
 import type { Availability } from '@/lib/types';
@@ -61,15 +63,54 @@ export function AvailabilitySettings() {
   const [pending, setPending] = useState<Pending | null>(null);
   const [calendarOpen, setCalendarOpen] = useState(false);
 
+  const callTypes = useCallTypes();
+  const [serverRuleErrors, setServerRuleErrors] = useState<RuleErrors>({});
+  const [togglingAuto, setTogglingAuto] = useState(false);
+
   const current = draft ?? saved;
   const dirty = !!draft && !!saved && !sameAvailability(draft, saved);
   const errors = useMemo(() => (current ? validateWeekly(current.weekly) : {}), [current]);
-  const invalid = hasErrors(errors);
+  const ruleErrors = useMemo<RuleErrors>(
+    () =>
+      current
+        ? {
+            ...serverRuleErrors,
+            ...validateRules(current.rules, current.weekly, callTypes.data ?? []),
+          }
+        : {},
+    [current, callTypes.data, serverRuleErrors],
+  );
+  const invalid = hasErrors(errors) || Object.keys(ruleErrors).length > 0;
 
   const edit = (fn: (a: Availability) => Availability) => {
     if (!current) return;
     setDraft(fn(current));
     setJustSaved(false);
+    setServerRuleErrors({});
+  };
+
+  /** Header switch: part of the unsaved changes while editing, saved at once otherwise. */
+  const toggleAutoAccept = async (on: boolean) => {
+    if (!saved) return;
+    if (draft) {
+      edit((a) => ({ ...a, rules: { ...a.rules, autoAccept: on } }));
+      return;
+    }
+    setTogglingAuto(true);
+    try {
+      const { availability } = await availabilityApi.save({
+        ...saved,
+        rules: { ...saved.rules, autoAccept: on },
+      });
+      qc.setQueryData(qk.availability, availability);
+      toast.success(
+        on ? 'Auto-accept is on. Requests that fit are confirmed.' : 'Auto-accept is off',
+      );
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setTogglingAuto(false);
+    }
   };
 
   const goTab = useCallback(
@@ -80,7 +121,7 @@ export function AvailabilitySettings() {
   const save = async (): Promise<boolean> => {
     if (!draft) return true;
     if (invalid) {
-      toast.error('Fix the highlighted times before saving');
+      toast.error('Fix the highlighted fields before saving');
       return false;
     }
     setSaving(true);
@@ -97,6 +138,13 @@ export function AvailabilitySettings() {
       }
       return true;
     } catch (err) {
+      if (err instanceof ApiError) {
+        const fromServer: RuleErrors = {};
+        for (const [k, m] of Object.entries(err.fields)) {
+          if (k.startsWith('rules.')) fromServer[k.slice(6) as keyof RuleErrors] = m;
+        }
+        setServerRuleErrors(fromServer);
+      }
       toast.error(errorMessage(err));
       return false;
     } finally {
@@ -159,6 +207,21 @@ export function AvailabilitySettings() {
         }
         title="Availability & pricing"
         subtitle="Choose when people can book you and what each call costs"
+        actions={
+          current && (
+            <div className="flex items-center gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2">
+              <span id="auto-accept-label" className="text-sm font-medium text-slate-800">
+                Auto-accept
+              </span>
+              <Switch
+                label="Auto-accept"
+                checked={current.rules.autoAccept}
+                disabled={togglingAuto}
+                onCheckedChange={(v) => void toggleAutoAccept(v)}
+              />
+            </div>
+          )
+        }
       />
 
       <Tabs
@@ -208,7 +271,7 @@ export function AvailabilitySettings() {
           </section>
 
           <div className="space-y-6">
-            <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
+            <section className="rounded-xl border border-slate-200 bg-white p-5">
               <div>
                 <Label htmlFor="tz">Time zone</Label>
                 <Select
@@ -226,22 +289,13 @@ export function AvailabilitySettings() {
                   Your hours are in {tzLabel(current.timezone)}
                 </p>
               </div>
-              <div>
-                <Label htmlFor="notice">Minimum notice</Label>
-                <Select
-                  id="notice"
-                  value={current.minNoticeHours}
-                  onChange={(e) => edit((a) => ({ ...a, minNoticeHours: Number(e.target.value) }))}
-                >
-                  {MIN_NOTICE_OPTIONS.map((h) => (
-                    <option key={h} value={h}>
-                      {h} hour{h === 1 ? '' : 's'}
-                    </option>
-                  ))}
-                </Select>
-                <p className="mt-1.5 text-xs text-slate-500">How far in advance people must book</p>
-              </div>
             </section>
+
+            <BookingRulesCard
+              rules={current.rules}
+              errors={ruleErrors}
+              onChange={(rules) => edit((a) => ({ ...a, rules }))}
+            />
 
             <section
               className="rounded-xl border border-slate-200 bg-white"
