@@ -10,6 +10,9 @@ import { healthRouter } from './routes/health';
 import { authRouter } from './routes/auth';
 import { meRouter, usernamesRouter } from './routes/me';
 import { limiter } from './middleware/rateLimit';
+import { availabilityRouter } from './routes/availability';
+import { callTypesRouter } from './routes/callTypes';
+import { bookingsRouter } from './routes/bookings';
 import './types';
 
 export interface AppOptions {
@@ -53,6 +56,9 @@ export function createApp({ ipLimits = !env.isTest }: AppOptions = {}) {
     ipLimits ? limiter({ windowMs: 60_000, limit: 120 }) : (_req, _res, next) => next(),
     usernamesRouter(),
   );
+  api.use('/availability', availabilityRouter());
+  api.use('/call-types', callTypesRouter());
+  api.use('/bookings', bookingsRouter());
   app.use('/api', api);
 
   app.use(notFoundHandler);

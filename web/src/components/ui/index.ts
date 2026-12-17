@@ -17,3 +17,4 @@ export * from './empty-state';
 export * from './toaster';
 export * from './card';
 export * from './logo';
+export * from './drawer';
