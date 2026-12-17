@@ -11,3 +11,10 @@ coverage/
 .DS_Store
 next-env.d.ts
 *.tsbuildinfo
+
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+.mcp.json
+node_modules/
+.env
