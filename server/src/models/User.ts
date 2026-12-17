@@ -9,7 +9,7 @@ export const CATEGORIES = [
   'Other',
 ] as const;
 
-export const ACCENTS = ['#4f46e5', '#0f172a', '#059669', '#e11d48', '#d97706'] as const;
+export const ACCENTS = ['#4f46e5', '#0f172a', '#047857', '#e11d48', '#b45309'] as const;
 
 const userSchema = new Schema(
   {

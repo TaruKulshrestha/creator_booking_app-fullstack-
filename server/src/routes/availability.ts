@@ -112,7 +112,7 @@ export function availabilityRouter() {
           })),
         },
       },
-      { new: true },
+      { returnDocument: 'after' },
     );
     // The creator's display time zone follows their availability time zone
     await User.updateOne({ _id: req.userId }, { $set: { timezone: body.timezone } });

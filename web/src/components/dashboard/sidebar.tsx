@@ -51,7 +51,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       <div className="mx-3 mt-5 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2">
         <Avatar src={user.avatarUrl} name={user.name} size="sm" />
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">
+          <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
             Your page
           </p>
           <p className="truncate text-sm font-medium text-slate-800">
@@ -79,7 +79,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       <nav aria-label="Dashboard" className="mt-4 flex-1 space-y-5 overflow-y-auto px-3 pb-4">
         {NAV_GROUPS.map((group) => (
           <div key={group.label}>
-            <p className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            <p className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
               {group.label}
             </p>
             <ul className="space-y-0.5">

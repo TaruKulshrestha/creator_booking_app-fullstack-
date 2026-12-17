@@ -177,7 +177,7 @@ export function bookingsRouter() {
         $set: { status: 'confirmed', meetingUrl: meetingUrlFor(b.id) },
         $push: { history: { status: 'confirmed', at: new Date(), note: '' } },
       },
-      { new: true },
+      { returnDocument: 'after' },
     );
     if (!updated) throw invalid('changed', 'accepted');
     void notifyGuest(

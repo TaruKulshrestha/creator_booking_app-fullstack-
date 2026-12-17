@@ -79,7 +79,7 @@ export default async function CreatorPage({ params }: Props) {
       <footer className="pb-10 text-center">
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-slate-600"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-600"
         >
           <LogoMark className="h-4 w-4" /> Powered by Slotly
         </Link>

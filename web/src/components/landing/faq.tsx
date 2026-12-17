@@ -48,7 +48,7 @@ export function Faq() {
                 {f.q}
                 <ChevronDown
                   className={cn(
-                    'h-5 w-5 shrink-0 text-slate-400 transition-transform',
+                    'h-5 w-5 shrink-0 text-slate-500 transition-transform',
                     isOpen && 'rotate-180',
                   )}
                   aria-hidden

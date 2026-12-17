@@ -9,7 +9,7 @@ export function Label({
   return (
     <label className={cn('mb-1.5 block text-sm font-medium text-slate-700', className)} {...props}>
       {children}
-      {optional && <span className="ml-1 font-normal text-slate-400">(optional)</span>}
+      {optional && <span className="ml-1 font-normal text-slate-500">(optional)</span>}
     </label>
   );
 }

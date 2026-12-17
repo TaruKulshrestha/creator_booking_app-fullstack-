@@ -10,9 +10,9 @@ export const CATEGORIES = [
 export const ACCENTS = [
   { name: 'Indigo', value: '#4f46e5' },
   { name: 'Black', value: '#0f172a' },
-  { name: 'Emerald', value: '#059669' },
+  { name: 'Emerald', value: '#047857' },
   { name: 'Rose', value: '#e11d48' },
-  { name: 'Amber', value: '#d97706' },
+  { name: 'Amber', value: '#b45309' },
 ] as const;
 
 /** Brand host shown in the UI ("slotly.app/aanya") */

@@ -138,7 +138,7 @@ export function Lobby({ id }: { id: string }) {
           <p className="mt-4 text-sm text-white/80">{formatSlot(b.startAt, b.endAt, tz)}</p>
         </div>
 
-        <div className="grid gap-6 p-6 sm:p-8 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 p-6 sm:p-8 md:grid-cols-2">
           <div className="space-y-5">
             <div className="flex items-center gap-3">
               <Avatar name={b.guest.name} size="lg" />
@@ -155,7 +155,7 @@ export function Lobby({ id }: { id: string }) {
             </p>
             <div>
               <p className="flex items-center gap-2 text-sm font-medium text-slate-900">
-                <MessageSquareQuote className="h-4 w-4 text-slate-400" aria-hidden /> {first}&apos;s
+                <MessageSquareQuote className="h-4 w-4 text-slate-500" aria-hidden /> {first}&apos;s
                 note
               </p>
               <p className="mt-2 whitespace-pre-wrap rounded-xl bg-slate-50 p-4 text-sm leading-relaxed text-slate-700">

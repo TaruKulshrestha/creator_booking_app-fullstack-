@@ -67,7 +67,7 @@ export function BookingRow({
             <span className="font-medium text-slate-700">
               {formatInr(b.priceInr, { free: true })}
             </span>
-            <span className="hidden truncate text-slate-400 md:inline">· {b.title}</span>
+            <span className="hidden truncate text-slate-500 md:inline">· {b.title}</span>
           </p>
         </div>
       </div>

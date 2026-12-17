@@ -145,7 +145,7 @@ export default function LandingPage() {
                   <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent-soft">
                     <s.icon className="h-5 w-5 text-accent" aria-hidden />
                   </span>
-                  <span className="text-sm font-semibold text-slate-400">Step {i + 1}</span>
+                  <span className="text-sm font-semibold text-slate-500">Step {i + 1}</span>
                 </div>
                 <h3 className="mt-4 text-lg text-slate-900">{s.title}</h3>
                 <p className="mt-1.5 text-sm leading-relaxed text-slate-600">{s.text}</p>

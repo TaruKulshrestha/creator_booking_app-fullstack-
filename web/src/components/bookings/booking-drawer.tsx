@@ -27,9 +27,9 @@ function Row({
 }) {
   return (
     <div className="flex gap-3">
-      <Icon className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" aria-hidden />
+      <Icon className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" aria-hidden />
       <div className="min-w-0">
-        <p className="text-xs font-medium uppercase tracking-wide text-slate-400">{label}</p>
+        <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</p>
         <div className="mt-0.5 text-sm text-slate-800">{children}</div>
       </div>
     </div>
@@ -94,7 +94,7 @@ export function BookingDrawer({
 
           <div>
             <p className="flex items-center gap-2 text-sm font-medium text-slate-900">
-              <MessageSquareQuote className="h-4 w-4 text-slate-400" aria-hidden /> Note from{' '}
+              <MessageSquareQuote className="h-4 w-4 text-slate-500" aria-hidden /> Note from{' '}
               {b.guest.name.split(' ')[0]}
             </p>
             <p className="mt-2 whitespace-pre-wrap rounded-xl bg-slate-50 p-4 text-sm leading-relaxed text-slate-700">

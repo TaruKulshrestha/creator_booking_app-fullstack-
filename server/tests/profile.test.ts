@@ -22,14 +22,14 @@ describe('profile', () => {
         username: 'Aanya_K',
         bio: 'Hi',
         category: 'Coach',
-        theme: { accent: '#059669' },
+        theme: { accent: '#047857' },
       });
     expect(res.status).toBe(200);
     expect(res.body.user).toMatchObject({
       name: 'Aanya Kapoor',
       username: 'aanya_k',
       category: 'Coach',
-      theme: { accent: '#059669' },
+      theme: { accent: '#047857' },
     });
   });
 

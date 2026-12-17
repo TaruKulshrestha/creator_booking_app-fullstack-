@@ -123,7 +123,7 @@ export function RangeCalendarModal({
         </div>
         <div className="grid grid-cols-7 gap-y-1 text-center" role="grid" aria-label={monthLabel}>
           {WEEKDAYS.map((w) => (
-            <div key={w} className="py-1 text-xs font-medium text-slate-400" role="columnheader">
+            <div key={w} className="py-1 text-xs font-medium text-slate-500" role="columnheader">
               {w}
             </div>
           ))}
@@ -178,7 +178,7 @@ export function RangeCalendarModal({
               {formatDateRange(start, end ?? start)}
             </span>
             {!end && (
-              <span className="text-slate-400"> · pick an end date or add a single day</span>
+              <span className="text-slate-500"> · pick an end date or add a single day</span>
             )}
           </>
         ) : (

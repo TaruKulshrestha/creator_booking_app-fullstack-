@@ -94,13 +94,20 @@ export function DeviceCheck({ audioOnly }: { audioOnly?: boolean }) {
           {state !== 'on' && <VideoOff className="h-8 w-8 text-slate-600" aria-hidden />}
         </div>
       )}
-      <div className="mt-3 flex items-center gap-2" aria-label="Microphone level">
+      <div className="mt-3 flex items-center gap-2">
         {state === 'on' ? (
           <Mic className="h-4 w-4 text-emerald-600" aria-hidden />
         ) : (
-          <MicOff className="h-4 w-4 text-slate-400" aria-hidden />
+          <MicOff className="h-4 w-4 text-slate-500" aria-hidden />
         )}
-        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100">
+        <div
+          className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100"
+          role="meter"
+          aria-label="Microphone level"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(level * 100)}
+        >
           <div
             className="h-full rounded-full bg-emerald-500 transition-[width] duration-75"
             style={{ width: `${Math.round(level * 100)}%` }}

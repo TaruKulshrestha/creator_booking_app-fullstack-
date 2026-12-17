@@ -39,7 +39,7 @@ function Stat({
     <div className="rounded-xl border border-slate-200 bg-white p-5">
       <div className="flex items-center justify-between">
         <p className="text-sm font-medium text-slate-500">{label}</p>
-        <Icon className="h-4 w-4 text-slate-400" aria-hidden />
+        <Icon className="h-4 w-4 text-slate-500" aria-hidden />
       </div>
       {loading ? (
         <Skeleton className="mt-3 h-8 w-20" />
@@ -61,7 +61,7 @@ function Panel({
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-xl border border-slate-200 bg-white">
+    <section className="min-w-0 rounded-xl border border-slate-200 bg-white">
       <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
         <h2 className="text-base text-slate-900">{title}</h2>
         <Link href={href} className="text-sm font-medium text-accent hover:underline">
@@ -154,7 +154,7 @@ export function HomeView() {
         />
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Panel title="Upcoming calls" href="/dashboard/bookings?tab=upcoming">
           {upcoming.isLoading ? (
             <MiniSkeleton />

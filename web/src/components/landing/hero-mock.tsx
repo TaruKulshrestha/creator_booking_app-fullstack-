@@ -36,7 +36,7 @@ export function HeroMock() {
               </div>
             ))}
           </div>
-          <p className="mt-4 text-xs font-medium uppercase tracking-wide text-slate-400">
+          <p className="mt-4 text-xs font-medium uppercase tracking-wide text-slate-500">
             Fri, 19 Dec
           </p>
           <div className="mt-2 grid grid-cols-3 gap-2">

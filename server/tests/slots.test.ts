@@ -42,6 +42,17 @@ function slotsOn(
 }
 
 describe('slot engine', () => {
+  it('keeps local hours across a daylight saving change', () => {
+    const ny = rules({ timezone: 'America/New_York' });
+    // US clocks move forward on Sunday 14 March 2027
+    const before = slotsOn('2027-03-08', { r: ny, tz: 'America/New_York' });
+    const after = slotsOn('2027-03-15', { r: ny, tz: 'America/New_York' });
+    expect(times(before, 'America/New_York')[0]).toBe('10:00');
+    expect(times(after, 'America/New_York')[0]).toBe('10:00');
+    expect(before[0].startAt.toISOString()).toBe('2027-03-08T15:00:00.000Z');
+    expect(after[0].startAt.toISOString()).toBe('2027-03-15T14:00:00.000Z');
+  });
+
   it('steps by the call duration inside each range', () => {
     expect(times(slotsOn('2027-03-03'))).toEqual([
       '10:00',

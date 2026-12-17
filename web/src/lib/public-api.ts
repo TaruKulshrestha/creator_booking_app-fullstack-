@@ -76,8 +76,9 @@ export const publicApi = {
 export async function fetchPublicProfile(username: string): Promise<PublicProfile | null> {
   if (!/^[a-z0-9_]{3,20}$/i.test(username)) return null;
   const apiUrl = process.env.API_URL ?? 'http://localhost:4000';
+  // Always fresh: call type ids must match what the booking API accepts right now
   const res = await fetch(`${apiUrl}/api/public/${encodeURIComponent(username.toLowerCase())}`, {
-    next: { revalidate: 30 },
+    cache: 'no-store',
   });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`Failed to load creator (${res.status})`);

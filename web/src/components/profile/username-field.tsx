@@ -86,7 +86,7 @@ export function UsernameField({
         onChange={(e) => onChange(e.target.value.toLowerCase().replace(/\s+/g, ''))}
         suffix={
           status === 'checking' ? (
-            <Loader2 className="mr-1 h-4 w-4 animate-spin text-slate-400" aria-hidden />
+            <Loader2 className="mr-1 h-4 w-4 animate-spin text-slate-500" aria-hidden />
           ) : status === 'available' && !error ? (
             <CheckCircle2 className="mr-1 h-4 w-4 text-emerald-600" aria-hidden />
           ) : message ? (

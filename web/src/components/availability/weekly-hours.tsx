@@ -163,7 +163,7 @@ export function WeeklyHours({
 
             <div className="flex-1">
               {!d.enabled ? (
-                <p className="flex h-9 items-center text-sm text-slate-400">Unavailable</p>
+                <p className="flex h-9 items-center text-sm text-slate-500">Unavailable</p>
               ) : (
                 <div className="space-y-2">
                   {d.slots.map((s, i) => (
@@ -175,7 +175,7 @@ export function WeeklyHours({
                           invalid={!!dayErrors[i]}
                           onChange={(v) => setSlot(d.day, i, { start: v })}
                         />
-                        <span className="text-slate-400" aria-hidden>
+                        <span className="text-slate-500" aria-hidden>
                           –
                         </span>
                         <TimeSelect
@@ -193,7 +193,7 @@ export function WeeklyHours({
                               return { ...x, slots, enabled: slots.length > 0 };
                             })
                           }
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600"
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-600"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>

@@ -87,7 +87,7 @@ export function Onboarding() {
               Pick a colour that feels like you. You can change it any time.
             </p>
 
-            <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
+            <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
               <PagePreview
                 name={user.name}
                 username={user.username ?? ''}

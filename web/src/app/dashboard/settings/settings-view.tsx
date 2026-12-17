@@ -92,7 +92,7 @@ function PasswordCard() {
       <Card>
         <CardHeader title="Password" />
         <p className="flex items-center gap-2 p-5 text-sm text-slate-600">
-          <Smartphone className="h-4 w-4 text-slate-400" aria-hidden />
+          <Smartphone className="h-4 w-4 text-slate-500" aria-hidden />
           You sign in with a one-time code sent to{' '}
           {user.phone ? formatPhone(user.phone) : 'your phone'}. No password needed.
         </p>
@@ -121,7 +121,11 @@ function PasswordCard() {
         title="Change password"
         description="You'll stay signed in here; other devices will be logged out."
       />
-      <form onSubmit={handleSubmit(onSubmit)} noValidate className="grid gap-5 p-5 md:grid-cols-2">
+      <form
+        onSubmit={handleSubmit(onSubmit)}
+        noValidate
+        className="grid grid-cols-1 gap-5 p-5 md:grid-cols-2"
+      >
         <div>
           <Label htmlFor="current-password">Current password</Label>
           <PasswordInput
@@ -168,7 +172,7 @@ function SessionsCard() {
       />
       <div className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
         <p className="flex items-center gap-2 text-sm text-slate-600">
-          <ShieldCheck className="h-4 w-4 text-slate-400" aria-hidden /> This logs you out here too.
+          <ShieldCheck className="h-4 w-4 text-slate-500" aria-hidden /> This logs you out here too.
         </p>
         <Button variant="danger" onClick={() => setConfirm(true)}>
           <LogOut className="h-4 w-4" aria-hidden /> Log out of all devices

@@ -178,7 +178,7 @@ export function CallTypeFormModal({
                 inputMode="numeric"
                 min={5}
                 max={240}
-                suffix={<span className="mr-1 text-sm text-slate-400">min</span>}
+                suffix={<span className="mr-1 text-sm text-slate-500">min</span>}
                 invalid={!!errors.durationMin}
                 {...register('durationMin', { valueAsNumber: true })}
               />
@@ -187,7 +187,7 @@ export function CallTypeFormModal({
           <FieldError>{errors.durationMin?.message}</FieldError>
         </fieldset>
 
-        <div className="grid gap-5 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
           <div>
             <Label htmlFor="ct-price">Price</Label>
             <Input

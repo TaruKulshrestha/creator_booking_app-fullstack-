@@ -59,7 +59,7 @@ export const AvatarUploader = forwardRef<
           {hasPhoto ? (
             <Avatar src={user.avatarUrl} name={user.name} size="2xl" />
           ) : (
-            <span className="flex h-28 w-28 items-center justify-center rounded-full border-2 border-dashed border-slate-300 bg-slate-50 text-slate-400 transition-colors group-hover:border-slate-400 group-hover:text-slate-600">
+            <span className="flex h-28 w-28 items-center justify-center rounded-full border-2 border-dashed border-slate-300 bg-slate-50 text-slate-500 transition-colors group-hover:border-slate-400 group-hover:text-slate-600">
               <Camera className="h-8 w-8" aria-hidden />
             </span>
           )}

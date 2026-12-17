@@ -96,7 +96,7 @@ export function CallTypesManager() {
           />
         </div>
       ) : (
-        <ul className="grid gap-4 p-5 md:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-4 p-5 md:grid-cols-2">
           {data.map((c) => (
             <li
               key={c.id}

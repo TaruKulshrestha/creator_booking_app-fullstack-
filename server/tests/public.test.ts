@@ -134,6 +134,32 @@ describe('public booking page', () => {
     });
   });
 
+  it('accepts only one of several simultaneous requests for the same slot', async () => {
+    const { callTypeId, token } = await creator();
+    const date = futureWeekday();
+    const [slot] = (
+      await request(app).get(`/api/public/aanya/slots?callTypeId=${callTypeId}&date=${date}`)
+    ).body;
+    const results = await Promise.all(
+      Array.from({ length: 5 }, (_, i) =>
+        request(app)
+          .post('/api/public/aanya/bookings')
+          .send({
+            callTypeId,
+            startAt: slot.startAt,
+            guest: { ...guest, email: `g${i}@example.com` },
+          }),
+      ),
+    );
+    const statuses = results.map((r) => r.status).sort();
+    expect(statuses).toEqual([201, 409, 409, 409, 409]);
+    results
+      .filter((r) => r.status === 409)
+      .forEach((r) => expect(r.body.error.code).toBe('SLOT_TAKEN'));
+    const requests = await request(app).get('/api/bookings?tab=requests').set(auth(token));
+    expect(requests.body.items).toHaveLength(1);
+  });
+
   it('rejects times that are not real slots, and validates guest details', async () => {
     const { callTypeId } = await creator();
     const date = futureWeekday();

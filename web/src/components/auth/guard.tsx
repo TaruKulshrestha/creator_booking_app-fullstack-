@@ -22,7 +22,7 @@ export function homeFor(user: User, next?: string | null) {
 export function FullPageLoader() {
   return (
     <div className="flex min-h-dvh items-center justify-center" role="status" aria-live="polite">
-      <Loader2 className="h-6 w-6 animate-spin text-slate-400" aria-hidden />
+      <Loader2 className="h-6 w-6 animate-spin text-slate-500" aria-hidden />
       <span className="sr-only">Loading…</span>
     </div>
   );

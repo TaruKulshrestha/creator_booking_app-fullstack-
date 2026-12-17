@@ -47,10 +47,16 @@ export function formatSlot(start: DateInput, end: DateInput, tz = DEFAULT_TZ) {
 }
 
 /** Short time zone label for a zone, e.g. "IST" or "GMT+5:30" */
+const IST_ZONES = new Set(['Asia/Kolkata', 'Asia/Calcutta']);
+
 export function tzLabel(tz: string, at: DateInput = new Date()) {
-  const name =
-    parts(at, tz, { timeZoneName: 'short' }).find((x) => x.type === 'timeZoneName')?.value ?? tz;
-  return tz === 'Asia/Kolkata' ? 'IST' : name;
+  if (IST_ZONES.has(tz)) return 'IST';
+  // en-US gives familiar abbreviations (PST, EST) where they exist
+  return (
+    new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'short' })
+      .formatToParts(toDate(at))
+      .find((x) => x.type === 'timeZoneName')?.value ?? tz
+  );
 }
 
 /** "a***@gmail.com" */

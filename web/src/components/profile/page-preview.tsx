@@ -53,7 +53,7 @@ export function PagePreview({
         <h3 className="mt-3 text-xl text-slate-900">{name || 'Your Name'}</h3>
         {category && <p className="text-sm font-medium text-slate-500">{category}</p>}
         {bio && <p className="mt-2 text-sm leading-relaxed text-slate-600">{bio}</p>}
-        <p className="mt-6 text-xs font-semibold uppercase tracking-wide text-slate-400">
+        <p className="mt-6 text-xs font-semibold uppercase tracking-wide text-slate-500">
           Book a call
         </p>
         <div className="mt-2 space-y-2.5">

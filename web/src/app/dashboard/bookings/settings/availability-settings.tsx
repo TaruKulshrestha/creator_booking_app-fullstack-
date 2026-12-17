@@ -183,13 +183,13 @@ export function AvailabilitySettings() {
             </Button>
           </div>
         ) : (
-          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
             <Skeleton className="h-[480px]" />
             <Skeleton className="h-64" />
           </div>
         )
       ) : (
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
           <section
             className="rounded-xl border border-slate-200 bg-white"
             aria-labelledby="weekly-title"
@@ -280,7 +280,7 @@ export function AvailabilitySettings() {
                               unavailable: a.unavailable.filter((_, k) => k !== i),
                             }))
                           }
-                          className="rounded-md p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                          className="rounded-md p-1 text-slate-500 hover:bg-red-50 hover:text-red-600"
                         >
                           <X className="h-4 w-4" />
                         </button>

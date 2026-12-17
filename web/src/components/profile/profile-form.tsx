@@ -173,7 +173,7 @@ export function ProfileForm({
               Short bio
             </Label>
             <span
-              className={bio.length > 160 ? 'text-xs text-red-600' : 'text-xs text-slate-400'}
+              className={bio.length > 160 ? 'text-xs text-red-600' : 'text-xs text-slate-500'}
               aria-live="polite"
             >
               {bio.length}/160

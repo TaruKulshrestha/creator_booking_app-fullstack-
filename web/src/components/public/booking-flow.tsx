@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useRouter } from 'next/navigation';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -90,14 +91,14 @@ function ChooseCall({
   if (callTypes.length === 0) {
     return (
       <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
-        <CalendarX2 className="mx-auto h-8 w-8 text-slate-400" aria-hidden />
+        <CalendarX2 className="mx-auto h-8 w-8 text-slate-500" aria-hidden />
         <p className="mt-3 font-medium text-slate-900">No calls available right now</p>
         <p className="mt-1 text-sm text-slate-500">Check back soon.</p>
       </div>
     );
   }
   return (
-    <ul className="grid gap-4 sm:grid-cols-2">
+    <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       {callTypes.map((c) => (
         <li
           key={c.id}
@@ -139,7 +140,9 @@ function PickTime({
   selected,
   onSelect,
   onContinue,
+  onUnavailable,
 }: {
+  onUnavailable: () => void;
   username: string;
   callType: PublicCallType;
   tz: string;
@@ -173,9 +176,30 @@ function PickTime({
           ))}
         </div>
       ) : days.isError ? (
-        <p className="mt-3 text-sm text-red-600">
-          Couldn&apos;t load dates. {errorMessage(days.error)}
-        </p>
+        <div
+          className="mt-3 rounded-xl border border-red-100 bg-red-50 p-4 text-sm text-red-700"
+          role="alert"
+        >
+          {days.error instanceof ApiError && days.error.code === 'CALL_TYPE_NOT_FOUND' ? (
+            <>
+              This call is no longer available.{' '}
+              <button type="button" onClick={onUnavailable} className="font-medium underline">
+                See the calls on offer
+              </button>
+            </>
+          ) : (
+            <>
+              Couldn&apos;t load dates. {errorMessage(days.error)}{' '}
+              <button
+                type="button"
+                onClick={() => days.refetch()}
+                className="font-medium underline"
+              >
+                Try again
+              </button>
+            </>
+          )}
+        </div>
       ) : (
         <div
           className="-mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-2"
@@ -219,7 +243,7 @@ function PickTime({
       <h2 className="mt-6 text-lg text-slate-900">
         {activeDate ? formatDateKey(activeDate) : 'Pick a time'}
       </h2>
-      {!days.isLoading && !activeDate ? (
+      {days.isError ? null : !days.isLoading && !activeDate ? (
         <div className="mt-3 rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
           No times available in the next 14 days. Please check back later.
         </div>
@@ -299,12 +323,12 @@ function Summary({
       className="h-fit rounded-2xl border border-slate-200 bg-white p-5 lg:sticky lg:top-6"
       aria-label="Booking summary"
     >
-      <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Summary</p>
+      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Summary</p>
       <p className="mt-2 text-base font-semibold text-slate-900">{callType.title}</p>
       <p className="text-sm text-slate-500">with {creator.name}</p>
       <dl className="mt-4 space-y-3 text-sm">
         <div className="flex items-start gap-2.5">
-          <CalendarDays className="mt-0.5 h-4 w-4 text-slate-400" aria-hidden />
+          <CalendarDays className="mt-0.5 h-4 w-4 text-slate-500" aria-hidden />
           <div>
             <dt className="sr-only">Date and time</dt>
             <dd className="text-slate-800">{formatSlot(slot.startAt, slot.endAt, tz)}</dd>
@@ -312,7 +336,7 @@ function Summary({
           </div>
         </div>
         <div className="flex items-center gap-2.5">
-          <Clock className="h-4 w-4 text-slate-400" aria-hidden />
+          <Clock className="h-4 w-4 text-slate-500" aria-hidden />
           <dt className="sr-only">Duration</dt>
           <dd className="inline-flex items-center gap-1.5 text-slate-800">
             {durationLabel(callType.durationMin)} · <ModeIcon mode={callType.mode} />{' '}
@@ -357,7 +381,7 @@ function DetailsForm({
       className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6"
     >
       <h2 className="text-lg text-slate-900">Your details</h2>
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <div>
           <Label htmlFor="g-name">Name</Label>
           <Input
@@ -403,7 +427,7 @@ function DetailsForm({
           <span
             className={cn(
               'text-xs tabular-nums',
-              note.trim().length > 500 ? 'text-red-600' : 'text-slate-400',
+              note.trim().length > 500 ? 'text-red-600' : 'text-slate-500',
             )}
           >
             {note.trim().length}/500
@@ -444,6 +468,7 @@ export function BookingFlow({
   callTypes: PublicCallType[];
 }) {
   const qc = useQueryClient();
+  const router = useRouter();
   const [step, setStep] = useState<Step>('call');
   const [callType, setCallType] = useState<PublicCallType | null>(null);
   const [slot, setSlot] = useState<Slot | null>(null);
@@ -572,6 +597,11 @@ export function BookingFlow({
             selected={slot}
             onSelect={setSlot}
             onContinue={() => go('details')}
+            onUnavailable={() => {
+              setCallType(null);
+              go('call');
+              router.refresh();
+            }}
           />
         </div>
       )}
