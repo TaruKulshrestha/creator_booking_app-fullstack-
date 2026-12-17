@@ -21,6 +21,10 @@ let accessToken: string | null = null;
 type Listener = (session: Session | null) => void;
 const listeners = new Set<Listener>();
 
+export function getAccessToken() {
+  return accessToken;
+}
+
 export function setAccessToken(token: string | null) {
   accessToken = token;
 }
@@ -34,7 +38,7 @@ export function onSessionChange(fn: Listener) {
 }
 const emit = (s: Session | null) => listeners.forEach((l) => l(s));
 
-async function parse(res: Response) {
+export async function parse(res: Response) {
   const text = await res.text();
   let data: unknown = null;
   try {
