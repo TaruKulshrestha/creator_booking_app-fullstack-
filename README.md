@@ -448,3 +448,5 @@ Because the web app proxies `/api`, the refresh cookie is set on the web domain 
 - Messages, Analytics, Brands & Work, DM Automation, Scheduling Posts, Wallet and Learn & Earn are placeholders marked "Coming soon".
 - Guests have no account and can't reschedule; they can cancel from their status link and book again.
 - Reminders are in-app (dashboard open) and optional desktop notifications. No SMS or email reminders yet.
+#   c r e a t o r _ b o o k i n g - a p p - f u l l s t a c k -  
+ 
