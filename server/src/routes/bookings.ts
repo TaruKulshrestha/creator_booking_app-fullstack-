@@ -17,7 +17,7 @@ export const UNDO_WINDOW_MS = 10_000;
 /** Requests that expired within this window still show (with an "Expired" label) in the Requests tab. */
 const RECENTLY_EXPIRED_MS = 24 * 60 * 60 * 1000;
 
-const DECLINE_LABEL: Record<string, string> = {
+export const DECLINE_LABEL: Record<string, string> = {
   not_available: "I'm not available at this time",
   not_a_fit: 'Not a good fit',
   price_too_low: 'Price is too low',

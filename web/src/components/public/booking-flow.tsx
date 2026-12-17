@@ -7,7 +7,17 @@ import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { ArrowLeft, CalendarDays, CalendarX2, CheckCircle2, Clock } from 'lucide-react';
-import { Button, FieldError, Input, Label, Skeleton, Textarea, toast } from '@/components/ui';
+import Link from 'next/link';
+import {
+  Button,
+  FieldError,
+  Input,
+  Label,
+  Skeleton,
+  Textarea,
+  buttonVariants,
+  toast,
+} from '@/components/ui';
 import { ModeIcon } from '@/components/bookings/parts';
 import { ApiError, errorMessage } from '@/lib/api';
 import {
@@ -501,7 +511,7 @@ export function BookingFlow({
   const [callType, setCallType] = useState<PublicCallType | null>(null);
   const [slot, setSlot] = useState<Slot | null>(null);
   const [tz, setTz] = useState('Asia/Kolkata');
-  const [result, setResult] = useState<CreatedBooking | null>(null);
+  const [result, setResult] = useState<(CreatedBooking & { statusUrl: string }) | null>(null);
   const topRef = useRef<HTMLDivElement>(null);
   const first = useMemo(() => creator.name.split(' ')[0], [creator.name]);
 
@@ -513,7 +523,7 @@ export function BookingFlow({
   const submit = async (d: Details, setFieldError: (k: keyof Details, m: string) => void) => {
     if (!callType || !slot) return;
     try {
-      const { booking } = await publicApi.book(creator.username, {
+      const { booking, statusUrl } = await publicApi.book(creator.username, {
         callTypeId: callType.id,
         startAt: slot.startAt,
         guest: {
@@ -523,7 +533,7 @@ export function BookingFlow({
           note: d.note.trim(),
         },
       });
-      setResult(booking);
+      setResult({ ...booking, statusUrl });
       go('done');
     } catch (err) {
       if (err instanceof ApiError && err.code === 'SLOT_TAKEN') {
@@ -568,18 +578,25 @@ export function BookingFlow({
           </p>
           <p className="mt-1 text-slate-600">{formatInr(result.priceInr, { free: true })}</p>
         </div>
-        <Button
-          variant="secondary"
-          className="mt-6"
-          onClick={() => {
-            setResult(null);
-            setSlot(null);
-            setCallType(null);
-            go('call');
-          }}
-        >
-          Book another call
-        </Button>
+        <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
+          <Link href={result.statusUrl} className={buttonVariants({ variant: 'accent' })}>
+            Track your booking
+          </Link>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setResult(null);
+              setSlot(null);
+              setCallType(null);
+              go('call');
+            }}
+          >
+            Book another call
+          </Button>
+        </div>
+        <p className="mt-3 text-xs text-slate-500">
+          This private link is also in your email. Use it to check the status or cancel.
+        </p>
       </div>
     );
   }

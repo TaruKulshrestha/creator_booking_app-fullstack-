@@ -34,6 +34,8 @@ const bookingSchema = new Schema(
     cancelReason: { type: String, default: '' },
     cancelledBy: { type: String, enum: ['creator', 'guest', null], default: null },
     meetingUrl: { type: String, default: '' },
+    /** SHA-256 of the guest's private status link token; the token itself is never stored */
+    statusTokenHash: { type: String, default: null, select: false },
     history: [{ _id: false, status: String, at: Date, note: String }],
   },
   { timestamps: true },

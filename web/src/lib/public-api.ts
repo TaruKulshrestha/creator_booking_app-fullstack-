@@ -75,6 +75,38 @@ export interface CreatedBooking {
   creatorName: string;
 }
 
+export interface BookingStatusView {
+  booking: {
+    id: string;
+    title: string;
+    startAt: string;
+    endAt: string;
+    durationMin: number;
+    priceInr: number;
+    mode: CallMode;
+    status: 'requested' | 'confirmed' | 'declined' | 'cancelled' | 'completed';
+    displayStatus: string;
+    guestName: string;
+    meetingUrl: string | null;
+    declineReason: string | null;
+    declineNote: string;
+    cancelReason: string;
+    cancelledBy: 'creator' | 'guest' | null;
+    timeline: { status: string; at: string }[];
+    createdAt: string;
+    cancelCutoffHours: number;
+    cancelDeadline: string;
+    canCancel: boolean;
+  };
+  creator: {
+    name: string;
+    username: string;
+    avatarUrl: string | null;
+    theme: { accent: string };
+    timezone: string;
+  };
+}
+
 const base = (u: string) => `/public/${encodeURIComponent(u)}`;
 
 export const publicApi = {
@@ -91,11 +123,24 @@ export const publicApi = {
       },
     ),
   book: (username: string, body: { callTypeId: string; startAt: string; guest: GuestDetails }) =>
-    api<{ booking: CreatedBooking }>(`${base(username)}/bookings`, {
-      method: 'POST',
-      body,
-      auth: false,
-    }),
+    api<{ booking: CreatedBooking; statusUrl: string; statusToken: string }>(
+      `${base(username)}/bookings`,
+      {
+        method: 'POST',
+        body,
+        auth: false,
+      },
+    ),
+  status: (id: string, token: string) =>
+    api<BookingStatusView>(
+      `/public/bookings/${encodeURIComponent(id)}?token=${encodeURIComponent(token)}`,
+      { auth: false },
+    ),
+  cancel: (id: string, token: string, reason: string) =>
+    api<BookingStatusView>(
+      `/public/bookings/${encodeURIComponent(id)}/cancel?token=${encodeURIComponent(token)}`,
+      { method: 'POST', body: { reason }, auth: false },
+    ),
 };
 
 /** Server-side fetch (React Server Components): talks to Express directly. */

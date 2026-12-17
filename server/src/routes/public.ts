@@ -14,6 +14,9 @@ import { dayWindow, generateSlots, type BookingRules, type SlotRules } from '../
 import { USERNAME_RE } from '../lib/usernames';
 import { limiter } from '../middleware/rateLimit';
 import { deliver, sendEmail } from '../lib/notify';
+import { randomToken, safeEqual, sha256 } from '../lib/crypto';
+import { DECLINE_LABEL, UNDO_WINDOW_MS } from './bookings';
+import { displayStatus, type BookingDoc } from '../models/Booking';
 import { env } from '../config/env';
 
 const objectId = z.string().regex(/^[a-f\d]{24}$/i, 'Choose a call');
@@ -77,6 +80,134 @@ export function publicRouter({ ipLimits = true }: { ipLimits?: boolean } = {}) {
         message: 'Too many booking requests. Please try again later.',
       })
     : (_req: Request, _res: Response, next: NextFunction) => next();
+
+  /* ---------- Guest booking status (private link, no login) ---------- */
+
+  const statusLimit = ipLimits
+    ? limiter({ windowMs: 60_000, limit: 60, message: 'Too many requests. Please slow down.' })
+    : (_req: Request, _res: Response, next: NextFunction) => next();
+  const tokenQuery = z.object({ token: z.string().min(16).max(128) });
+
+  /** The booking if the token matches; otherwise the same 404 whether the id exists or not. */
+  async function bookingByToken(id: string, token: string) {
+    const missing = notFound('Booking not found', 'BOOKING_NOT_FOUND');
+    if (!/^[a-f\d]{24}$/i.test(id)) throw missing;
+    const b = await Booking.findById(id).select('+statusTokenHash');
+    if (!b?.statusTokenHash || !safeEqual(b.statusTokenHash, sha256(token))) throw missing;
+    return b;
+  }
+
+  async function statusView(b: BookingDoc) {
+    const [creator, avail] = await Promise.all([
+      User.findById(b.creatorId).select('name username avatarUrl theme timezone'),
+      getOrCreateAvailability(b.creatorId),
+    ]);
+    const rules = serializeAvailability(avail).rules;
+    const now = new Date();
+    // A decline the creator can still undo isn't shown to the guest yet
+    const pendingUndo =
+      b.status === 'declined' &&
+      !!b.declinedAt &&
+      now.getTime() - b.declinedAt.getTime() < UNDO_WINDOW_MS;
+    const status = pendingUndo ? 'requested' : b.status;
+    const shown = pendingUndo
+      ? displayStatus({ ...b.toObject(), status: 'requested' }, now)
+      : displayStatus(b, now);
+    const cancelDeadline = new Date(b.startAt.getTime() - rules.cancelCutoffHours * 3600_000);
+    const open = status === 'requested' || status === 'confirmed';
+    return {
+      booking: {
+        id: b.id,
+        title: b.title,
+        startAt: b.startAt,
+        endAt: b.endAt,
+        durationMin: b.durationMin,
+        priceInr: b.priceInr,
+        mode: b.mode,
+        status,
+        displayStatus: shown,
+        guestName: b.guest!.name,
+        meetingUrl: status === 'confirmed' ? b.meetingUrl || null : null,
+        declineReason: status === 'declined' ? DECLINE_LABEL[b.declineReason ?? 'other'] : null,
+        declineNote: status === 'declined' ? (b.declineNote ?? '') : '',
+        cancelReason: status === 'cancelled' ? (b.cancelReason ?? '') : '',
+        cancelledBy: status === 'cancelled' ? (b.cancelledBy ?? 'creator') : null,
+        timeline: (b.history ?? [])
+          .filter((h) => !pendingUndo || h.status !== 'declined')
+          .map((h) => ({ status: h.status, at: h.at })),
+        createdAt: b.createdAt,
+        cancelCutoffHours: rules.cancelCutoffHours,
+        cancelDeadline,
+        canCancel: open && b.startAt > now && now < cancelDeadline,
+      },
+      creator: {
+        name: creator?.name ?? '',
+        username: creator?.username ?? '',
+        avatarUrl: creator?.avatarUrl || null,
+        theme: { accent: creator?.theme?.accent ?? '#4f46e5' },
+        timezone: avail.timezone,
+      },
+    };
+  }
+
+  r.get('/bookings/:id', statusLimit, validate({ query: tokenQuery }), async (req, res) => {
+    const { token } = res.locals.query as { token: string };
+    const b = await bookingByToken(String(req.params.id), token);
+    res.json(await statusView(b));
+  });
+
+  r.post(
+    '/bookings/:id/cancel',
+    statusLimit,
+    validate({
+      query: tokenQuery,
+      body: z.object({
+        reason: z.string().trim().max(500, 'Reason must be 500 characters or less').default(''),
+      }),
+    }),
+    async (req, res) => {
+      const { token } = res.locals.query as { token: string };
+      const b = await bookingByToken(String(req.params.id), token);
+      const view = await statusView(b);
+      if (view.booking.status !== 'requested' && view.booking.status !== 'confirmed') {
+        throw conflict('INVALID_TRANSITION', 'This booking can no longer be cancelled');
+      }
+      if (!view.booking.canCancel) {
+        throw badRequest('TOO_LATE_TO_CANCEL', 'Too late to cancel, contact the creator', {
+          cancelDeadline: view.booking.cancelDeadline,
+        });
+      }
+      const reason = (req.body.reason as string) || 'Cancelled by the guest';
+      const updated = await Booking.findOneAndUpdate(
+        { _id: b._id, status: { $in: ['requested', 'confirmed'] } },
+        {
+          $set: { status: 'cancelled', cancelReason: reason, cancelledBy: 'guest' },
+          $push: {
+            history: { status: 'cancelled', at: new Date(), note: 'Cancelled by the guest' },
+          },
+        },
+        { returnDocument: 'after' },
+      );
+      if (!updated) throw conflict('INVALID_TRANSITION', 'This booking can no longer be cancelled');
+
+      const creator = await User.findById(b.creatorId).select('email name timezone');
+      if (creator?.email) {
+        const when = DateTime.fromJSDate(b.startAt)
+          .setZone(creator.timezone || 'Asia/Kolkata')
+          .toFormat("ccc, d LLL 'at' h:mm a");
+        const text = `${b.guest!.name} cancelled "${b.title}" on ${when}.\n\nReason: ${reason}`;
+        deliver(
+          sendEmail(
+            creator.email,
+            `${b.guest!.name} cancelled their call`,
+            `<p>${text.replace(/\n/g, '<br>')}</p>`,
+            text,
+          ),
+        );
+      }
+      res.json(await statusView(updated));
+    },
+  );
 
   r.get('/:username', async (req, res) => {
     const creator = await loadCreator(String(req.params.username));
@@ -240,6 +371,8 @@ export function publicRouter({ ipLimits = true }: { ipLimits?: boolean } = {}) {
 
       const id = new Types.ObjectId();
       const confirmed = r.autoAccept;
+      const statusToken = randomToken(24);
+      const statusUrl = `${env.CLIENT_URL}/booking/${id.toString()}?token=${statusToken}`;
       const booking = await Booking.create({
         _id: id,
         creatorId: creator._id,
@@ -253,6 +386,7 @@ export function publicRouter({ ipLimits = true }: { ipLimits?: boolean } = {}) {
         mode: ct.mode,
         status: confirmed ? 'confirmed' : 'requested',
         meetingUrl: confirmed ? meetingUrlFor(id.toString()) : '',
+        statusTokenHash: sha256(statusToken),
         history: [
           { status: 'requested', at: new Date(), note: '' },
           ...(confirmed ? [{ status: 'confirmed', at: new Date(), note: 'Auto-accepted' }] : []),
@@ -289,7 +423,25 @@ export function publicRouter({ ipLimits = true }: { ipLimits?: boolean } = {}) {
         );
       }
 
+      {
+        const text = confirmed
+          ? `Hi ${g.name},\n\nYour call "${ct.title}" with ${creator.name} on ${when} is confirmed.\n\nJoin link, details and cancellation: ${statusUrl}`
+          : `Hi ${g.name},\n\nYour request for "${ct.title}" with ${creator.name} on ${when} was sent. ${creator.name} will confirm soon.\n\nTrack your booking: ${statusUrl}`;
+        deliver(
+          sendEmail(
+            g.email,
+            confirmed
+              ? `Confirmed: ${ct.title} with ${creator.name}`
+              : `Request sent: ${ct.title} with ${creator.name}`,
+            `<p>${text.replace(/\n/g, '<br>')}</p>`,
+            text,
+          ),
+        );
+      }
+
       res.status(201).json({
+        statusToken,
+        statusUrl: `/booking/${id.toString()}?token=${statusToken}`,
         booking: {
           id: booking.id,
           title: booking.title,

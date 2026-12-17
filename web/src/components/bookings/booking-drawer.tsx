@@ -113,7 +113,11 @@ export function BookingDrawer({
           )}
           {b.status === 'cancelled' && b.cancelReason && (
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
-              <p className="font-medium text-slate-800">Cancelled</p>
+              <p className="font-medium text-slate-800">
+                {b.cancelledBy === 'guest'
+                  ? `Cancelled by ${b.guest.name.split(' ')[0]}`
+                  : 'Cancelled'}
+              </p>
               <p className="mt-1 text-slate-600">“{b.cancelReason}”</p>
             </div>
           )}
