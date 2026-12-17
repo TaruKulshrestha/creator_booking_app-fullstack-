@@ -45,8 +45,9 @@ More screenshots are in [`docs/screenshots`](docs/screenshots).
 - Sign in with email and password, or with a phone number and a one-time code. Forgot and reset password by email link.
 - Two-step onboarding: profile (photo with crop, live username check with suggestions, bio, category), then a live preview of the public page with an accent colour.
 - Dashboard home: pending requests, upcoming calls, earnings this month, total calls, with quick accept and join.
-- Bookings: Requests, Upcoming and Past tabs. Accept (with clash detection), decline with a reason and a 10 second Undo, cancel, mark as completed, details drawer.
-- Availability: weekly hours with several ranges per day, copy hours to other days, time zone, minimum notice, unavailable date ranges. Unsaved-changes bar and a "Save your changes?" prompt when leaving.
+- Bookings: Requests, Upcoming and Past tabs. Accept (with clash detection), decline with a reason and a 10 second Undo, cancel, mark as completed, details drawer. **Cancel all calls** (everything upcoming, or one day) with one reason sent to every guest.
+- Availability: weekly hours with several ranges per day, copy hours to other days (with "Select all days"), time zone, unavailable date ranges. Unsaved-changes bar and a "Save your changes?" prompt when leaving.
+- Booking rules: minimum notice, booking window, buffers before and after calls, maximum calls per day, slot interval, approval (review every request or auto-accept), cancellation cutoff, and guest form rules (require company, require a note, note minimum length). Inline validation and a live summary such as "People can book 2 hours to 30 days ahead, with 10 min after each call, up to 5 calls a day." An **Auto-accept** switch sits in the page header.
 - Pricing: call types with title, duration, price in INR, video or voice, active toggle.
 - Call reminders on every dashboard page: a "starts in N min" popup with snooze, an "is waiting" banner once the call has started, a chime and optional desktop notifications.
 - Call lobby: live countdown, guest details and note, optional camera and microphone check, Join (a private Jitsi Meet room) from 10 minutes before the start.
@@ -56,7 +57,9 @@ More screenshots are in [`docs/screenshots`](docs/screenshots).
 
 - Public page at `/<username>`, rendered on the server with SEO metadata and the creator's accent colour.
 - Three steps: choose a call, pick a date and time (shown in the visitor's own time zone), enter details.
-- Slots respect weekly hours, minimum notice, unavailable days, existing bookings and a 60 day horizon. If two people pick the same slot at once, only the first request succeeds.
+- Slots respect weekly hours, the slot interval, minimum notice, the booking window, unavailable days, existing bookings with their buffers, and the daily limit (full days show as "Full"). If two people pick the same slot at once, only the first request succeeds.
+- With auto-accept on, a booking is confirmed straight away with a meeting link.
+- A private **status page** (`/booking/<id>?token=…`, also emailed) shows a timeline: waiting for confirmation, confirmed with **Join call** from 10 minutes before, declined with the creator's reason and note, or cancelled. Guests can cancel there until the creator's cutoff; after it the page says "Too late to cancel, contact the creator".
 
 ## Tech stack
 
@@ -153,14 +156,15 @@ The API keeps running without a database and retries every 5 seconds. `GET /api/
 
 ### Useful URLs
 
-| URL                              | What                                      |
-| -------------------------------- | ----------------------------------------- |
-| http://localhost:3000            | Landing page                              |
-| http://localhost:3000/login      | Log in or sign up                         |
-| http://localhost:3000/dashboard  | Creator dashboard                         |
-| http://localhost:3000/demo       | Public booking page of the seeded creator |
-| http://localhost:3000/styleguide | UI components                             |
-| http://localhost:3000/api/health | API health (through the proxy)            |
+| URL                                          | What                                                                    |
+| -------------------------------------------- | ----------------------------------------------------------------------- |
+| http://localhost:3000                        | Landing page                                                            |
+| http://localhost:3000/login                  | Log in or sign up                                                       |
+| http://localhost:3000/dashboard              | Creator dashboard                                                       |
+| http://localhost:3000/demo                   | Public booking page of the seeded creator                               |
+| `http://localhost:3000/booking/<id>?token=…` | Guest status page (link shown after booking and printed in the API log) |
+| http://localhost:3000/styleguide             | UI components                                                           |
+| http://localhost:3000/api/health             | API health (through the proxy)                                          |
 
 ## Demo account and demo mode
 
@@ -172,13 +176,13 @@ After `npm run seed`:
 | Password    | `Demo@1234`       |
 | Public page | `/demo`           |
 
-The seed creates Aanya Kapoor with three call types (₹500, ₹1,500, ₹3,000), weekday and Saturday hours, a few unavailable days, three pending requests, four upcoming calls (the first starts **8 minutes after seeding**, so the reminder popup and lobby can be tried at once) and four past calls. Running the seed again resets everything.
+The seed creates Aanya Kapoor with three call types (₹500, ₹1,500, ₹3,000), weekday and Saturday hours, default booking rules with a limit of 5 calls a day, a few unavailable days, three pending requests, four upcoming calls (the first starts **8 minutes after seeding**, so the reminder popup and lobby can be tried at once) and four past calls. Running the seed again resets everything.
 
 With `DEMO_MODE=true` (the default):
 
 - One-time SMS codes are shown on screen and returned as `demoCode`, so phone sign-in works without Twilio.
 - Password reset links are shown on screen and returned as `demoLink`, so reset works without an email provider.
-- Emails (booking requests, confirmations, declines) are printed in the API log.
+- Emails (booking requests, confirmations, declines, cancellations, and the guest's status link) are printed in the API log.
 
 Set `DEMO_MODE=false` in production and configure Twilio and Resend if you need real delivery.
 
@@ -226,18 +230,20 @@ Run from the repository root.
 npm test
 ```
 
-65 tests in 8 suites run against an in-memory MongoDB (downloaded on first run), so no database setup is needed. Set `MONGODB_URI_TEST` to use a real server instead.
+92 tests in 10 suites run against an in-memory MongoDB (downloaded on first run), so no database setup is needed. Set `MONGODB_URI_TEST` to use a real server instead.
 
-| Suite          | Covers                                                                                                                                                              |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `health`       | Health check and the standard error shape                                                                                                                           |
-| `auth.email`   | Check email, register, login and per-email lockout, refresh rotation, logout and logout-all, forgot and reset password, change password                             |
-| `auth.otp`     | Phone validation, codes stored as hashes, 30 second cooldown, attempt limit, expiry, 5 per hour                                                                     |
-| `profile`      | Profile update, taken and reserved usernames with suggestions, avatar type and size checks, onboarding completion                                                   |
-| `availability` | Defaults, saving and time zone sync, validation; call type CRUD and validation                                                                                      |
-| `bookings`     | Accept with Jitsi link, clash and expiry checks, decline and 10 second undo, cancel and complete rules, tabs, pagination, summary, next call                        |
-| `slots`        | Slot engine: stepping by duration, minimum notice, disabled days and unavailable dates, busy times, several ranges per day, 60 day horizon, daylight saving changes |
-| `public`       | Public profile and 404s, days and slots, booking creation and `SLOT_TAKEN`, simultaneous requests for one slot, invalid times and guest details, per-IP rate limit  |
+| Suite            | Covers                                                                                                                                                                                                                 |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `health`         | Health check and the standard error shape                                                                                                                                                                              |
+| `auth.email`     | Check email, register, login and per-email lockout, refresh rotation, logout and logout-all, forgot and reset password, change password                                                                                |
+| `auth.otp`       | Phone validation, codes stored as hashes, 30 second cooldown, attempt limit, expiry, 5 per hour                                                                                                                        |
+| `profile`        | Profile update, taken and reserved usernames with suggestions, avatar type and size checks, onboarding completion                                                                                                      |
+| `availability`   | Defaults, saving and time zone sync, validation; call type CRUD and validation                                                                                                                                         |
+| `bookings`       | Accept with Jitsi link, clash and expiry checks, decline and 10 second undo, cancel and complete rules, tabs, pagination, summary, next call, cancel all (ownership, only confirmed future calls, one day)             |
+| `slots`          | Slot engine: stepping by duration or interval, minimum notice, booking window, buffers before and after, daily limit, disabled days and unavailable dates, busy times, several ranges per day, daylight saving changes |
+| `booking-rules`  | Rule validation with per-field errors, call + buffers fit check, notice and window (`OUTSIDE_BOOKING_RULES`), buffers, daily limit and fully booked days, slot interval, auto-accept, guest form rules                 |
+| `booking-status` | Status token stored only as a hash, no private fields, wrong or foreign tokens rejected, confirmed and declined views (decline hidden during undo), guest cancel before and after the cutoff                           |
+| `public`         | Public profile and 404s, days and slots, booking creation and `SLOT_TAKEN`, simultaneous requests for one slot, invalid times and guest details, per-IP rate limit                                                     |
 
 Before release the web app was also checked in Microsoft Edge (desktop 1440px and mobile 390px) with axe-core against WCAG 2 A and AA. All screens pass, with no horizontal overflow on mobile.
 
@@ -286,37 +292,40 @@ Validation errors are `400 VALIDATION_ERROR` with per-field messages in `details
 
 **Availability and call types**
 
-| Method | Path                 | Description                                               |
-| ------ | -------------------- | --------------------------------------------------------- |
-| GET    | `/availability` 🔒   | Weekly hours, time zone, minimum notice, unavailable days |
-| PUT    | `/availability` 🔒   | Replace availability                                      |
-| GET    | `/call-types` 🔒     | List call types                                           |
-| POST   | `/call-types` 🔒     | Create                                                    |
-| PATCH  | `/call-types/:id` 🔒 | Update                                                    |
-| DELETE | `/call-types/:id` 🔒 | Delete                                                    |
+| Method | Path                 | Description                                                                                        |
+| ------ | -------------------- | -------------------------------------------------------------------------------------------------- |
+| GET    | `/availability` 🔒   | Weekly hours, time zone, booking rules, unavailable days                                           |
+| PUT    | `/availability` 🔒   | Replace availability and rules; per-field errors in `details.fields` (e.g. `rules.bufferAfterMin`) |
+| GET    | `/call-types` 🔒     | List call types                                                                                    |
+| POST   | `/call-types` 🔒     | Create                                                                                             |
+| PATCH  | `/call-types/:id` 🔒 | Update                                                                                             |
+| DELETE | `/call-types/:id` 🔒 | Delete                                                                                             |
 
 **Bookings (creator)**
 
-| Method | Path                                                | Description                                               |
-| ------ | --------------------------------------------------- | --------------------------------------------------------- |
-| GET    | `/bookings?tab=requests\|upcoming\|past&cursor=` 🔒 | List a tab; Past is paged 20 at a time                    |
-| GET    | `/bookings/summary` 🔒                              | Counts and earnings for the dashboard                     |
-| GET    | `/bookings/next` 🔒                                 | Confirmed call starting within 15 minutes or in progress  |
-| GET    | `/bookings/:id` 🔒                                  | One booking                                               |
-| POST   | `/bookings/:id/accept` 🔒                           | Confirm; `409 SLOT_CLASH` if it overlaps a confirmed call |
-| POST   | `/bookings/:id/decline` 🔒                          | Decline with a reason and optional note                   |
-| POST   | `/bookings/:id/undo-decline` 🔒                     | Undo within 10 seconds                                    |
-| POST   | `/bookings/:id/cancel` 🔒                           | Cancel a confirmed call with a reason                     |
-| POST   | `/bookings/:id/complete` 🔒                         | Mark a finished call as completed                         |
+| Method | Path                                                | Description                                                                                     |
+| ------ | --------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| GET    | `/bookings?tab=requests\|upcoming\|past&cursor=` 🔒 | List a tab; Past is paged 20 at a time                                                          |
+| GET    | `/bookings/summary` 🔒                              | Counts and earnings for the dashboard                                                           |
+| GET    | `/bookings/next` 🔒                                 | Confirmed call starting within 15 minutes or in progress                                        |
+| GET    | `/bookings/:id` 🔒                                  | One booking                                                                                     |
+| POST   | `/bookings/:id/accept` 🔒                           | Confirm; `409 SLOT_CLASH` if it overlaps a confirmed call                                       |
+| POST   | `/bookings/:id/decline` 🔒                          | Decline with a reason and optional note                                                         |
+| POST   | `/bookings/:id/undo-decline` 🔒                     | Undo within 10 seconds                                                                          |
+| POST   | `/bookings/:id/cancel` 🔒                           | Cancel a confirmed call with a reason                                                           |
+| POST   | `/bookings/:id/complete` 🔒                         | Mark a finished call as completed                                                               |
+| POST   | `/bookings/cancel-all` 🔒                           | `{ date?, reason }`: cancel your confirmed future calls (or one day's); returns `{ cancelled }` |
 
 **Public (no auth)**
 
-| Method | Path                                             | Description                                                      |
-| ------ | ------------------------------------------------ | ---------------------------------------------------------------- |
-| GET    | `/public/:username`                              | Creator profile and active call types                            |
-| GET    | `/public/:username/days?callTypeId&from&days&tz` | Which days have free slots                                       |
-| GET    | `/public/:username/slots?callTypeId&date&tz`     | Free slots on one day                                            |
-| POST   | `/public/:username/bookings`                     | Request a booking (5 per hour per IP); `409 SLOT_TAKEN` if taken |
+| Method | Path                                             | Description                                                                                                                                                  |
+| ------ | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| GET    | `/public/:username`                              | Creator profile, guest form rules and active call types                                                                                                      |
+| GET    | `/public/:username/days?callTypeId&from&days&tz` | Which days have free slots, and which are fully booked                                                                                                       |
+| GET    | `/public/:username/slots?callTypeId&date&tz`     | Free slots on one day                                                                                                                                        |
+| POST   | `/public/:username/bookings`                     | Request a booking (5 per hour per IP); `409 SLOT_TAKEN` if taken, `400 OUTSIDE_BOOKING_RULES` outside notice, window or hours; returns the status token once |
+| GET    | `/public/bookings/:id?token=`                    | Guest status page data, without private creator fields; `404 BOOKING_NOT_FOUND` for a wrong token                                                            |
+| POST   | `/public/bookings/:id/cancel?token=`             | Guest cancel; `400 TOO_LATE_TO_CANCEL` after the cutoff                                                                                                      |
 
 **Other:** `GET /health` reports API and database status. `GET /uploads/avatars/*` serves locally stored photos.
 
@@ -354,7 +363,7 @@ erDiagram
         string timezone
         array weekly "day, enabled, ranges"
         array unavailable "from, to, reason"
-        int minNoticeHours
+        object rules "notice, window, buffers, daily limit, interval, auto-accept, cutoff, guest form"
     }
     BOOKING {
         date startAt
@@ -362,6 +371,8 @@ erDiagram
         string status "requested confirmed declined cancelled completed"
         object guest "name, email, company, note"
         string meetingUrl
+        string cancelledBy "creator or guest"
+        string statusTokenHash "SHA-256, never returned"
         array history
     }
     REFRESH_TOKEN {
@@ -382,7 +393,8 @@ Bookings snapshot the call type's title, duration, price and mode, so editing or
 
 ## Security notes
 
-- Passwords hashed with bcrypt. OTP codes, reset tokens and refresh tokens are stored only as hashes.
+- Passwords hashed with bcrypt. OTP codes, reset tokens, refresh tokens and guest status tokens are stored only as hashes.
+- The guest status page is `noindex` and `no-referrer`, and a wrong token gets the same 404 as a missing booking.
 - Access tokens live in memory, never in `localStorage`. The refresh token is an `httpOnly`, `SameSite=Lax` cookie scoped to `/api/auth`, rotated on every refresh, and revoked on logout, password change and password reset.
 - Rate limits: login lockout per email, OTP cooldown and hourly cap, per-IP limits on auth and public booking routes.
 - Uploads are checked by their actual bytes (magic numbers), not the file name, and capped at 5 MB.
@@ -434,5 +446,5 @@ Because the web app proxies `/api`, the refresh cookie is set on the web domain 
 
 - No payments yet: prices are shown and earnings counted, but guests are not charged. A payment provider (Razorpay or Stripe) would be the next step.
 - Messages, Analytics, Brands & Work, DM Automation, Scheduling Posts, Wallet and Learn & Earn are placeholders marked "Coming soon".
-- Guests get no account or reschedule link; changes go through the creator.
+- Guests have no account and can't reschedule; they can cancel from their status link and book again.
 - Reminders are in-app (dashboard open) and optional desktop notifications. No SMS or email reminders yet.

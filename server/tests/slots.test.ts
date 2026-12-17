@@ -145,4 +145,79 @@ describe('slot engine', () => {
     const la = slotsOn('2027-03-02', { tz: 'America/Los_Angeles' });
     expect(times(la, 'America/Los_Angeles')[0]).toBe('20:30');
   });
+
+  describe('booking rules', () => {
+    const at = (hhmm: string, date = '2027-03-03') =>
+      DateTime.fromISO(`${date}T${hhmm}`, { zone: TZ }).toJSDate();
+    const busyAt = (start: string, end: string, date?: string) => ({
+      startAt: at(start, date),
+      endAt: at(end, date),
+    });
+
+    it('minimum notice: none, 2 hours, and 48 hours', () => {
+      // now is Monday 08:00
+      expect(slotsOn('2027-03-01', { r: rules({}, { minNoticeHours: 0 }) })).toHaveLength(6);
+      expect(times(slotsOn('2027-03-01', { r: rules({}, { minNoticeHours: 2 }) }))[0]).toBe(
+        '10:00',
+      );
+      expect(slotsOn('2027-03-02', { r: rules({}, { minNoticeHours: 48 }) })).toEqual([]);
+      expect(slotsOn('2027-03-03', { r: rules({}, { minNoticeHours: 48 }) })).toHaveLength(6);
+    });
+
+    it('booking window: nothing after now + window days', () => {
+      const r = rules({}, { bookingWindowDays: 7 });
+      expect(slotsOn('2027-03-05', { r })).toHaveLength(6); // day 4
+      expect(slotsOn('2027-03-08', { r })).toEqual([]); // starts after Mon 8 Mar 08:00
+      expect(slotsOn('2027-03-08', { r: rules({}, { bookingWindowDays: 14 }) })).toHaveLength(6);
+    });
+
+    it('buffer after: keeps free time after every call, existing and new', () => {
+      const r = rules({}, { bufferAfterMin: 10 });
+      const busy = [busyAt('11:00', '11:30')];
+      // 10:30 would end at 11:00 with no gap before the booked call; 11:30 starts right after it
+      expect(times(slotsOn('2027-03-03', { r, busy }))).toEqual(['10:00', '12:00', '12:30']);
+    });
+
+    it('buffer before: keeps free time before every call', () => {
+      const r = rules({}, { bufferBeforeMin: 15 });
+      const busy = [busyAt('11:00', '11:30')];
+      expect(times(slotsOn('2027-03-03', { r, busy }))).toEqual(['10:00', '12:00', '12:30']);
+      // with no buffers both neighbours are free
+      expect(times(slotsOn('2027-03-03', { busy }))).toEqual([
+        '10:00',
+        '10:30',
+        '11:30',
+        '12:00',
+        '12:30',
+      ]);
+    });
+
+    it('maximum calls per day: a full day offers nothing, other days are unaffected', () => {
+      const busy = [busyAt('10:00', '10:30'), busyAt('12:00', '12:30')];
+      expect(slotsOn('2027-03-03', { r: rules({}, { maxCallsPerDay: 2 }), busy })).toEqual([]);
+      expect(times(slotsOn('2027-03-03', { r: rules({}, { maxCallsPerDay: 3 }), busy }))).toEqual([
+        '10:30',
+        '11:00',
+        '11:30',
+        '12:30',
+      ]);
+      expect(slotsOn('2027-03-04', { r: rules({}, { maxCallsPerDay: 2 }), busy })).toHaveLength(6);
+    });
+
+    it('slot interval: steps by the interval instead of the call duration', () => {
+      const every15 = times(slotsOn('2027-03-03', { r: rules({}, { slotIntervalMin: 15 }) }));
+      expect(every15.slice(0, 3)).toEqual(['10:00', '10:15', '10:30']);
+      expect(every15.at(-1)).toBe('12:30'); // 12:30–13:00 still fits
+      expect(every15).toHaveLength(11);
+      expect(times(slotsOn('2027-03-03', { r: rules({}, { slotIntervalMin: 60 }) }))).toEqual([
+        '10:00',
+        '11:00',
+        '12:00',
+      ]);
+      // 45 minute calls every 30 minutes must still fit inside the range
+      expect(
+        times(slotsOn('2027-03-03', { r: rules({}, { slotIntervalMin: 30 }), duration: 45 })),
+      ).toEqual(['10:00', '10:30', '11:00', '11:30', '12:00']);
+    });
+  });
 });

@@ -230,3 +230,75 @@ describe('booking lists and ownership', () => {
     expect((await request(app).get('/api/bookings/not-an-id').set(auth(a.token))).status).toBe(404);
   });
 });
+
+describe('cancel all calls', () => {
+  it("cancels only the creator's own confirmed future calls", async () => {
+    const { token, user } = await registerUser(app, 'aanya@example.com');
+    const other = await registerUser(app, 'rohan@example.com');
+    const mine = [
+      await makeBooking(user.id, 24 * H, 'confirmed'),
+      await makeBooking(user.id, 48 * H, 'confirmed'),
+    ];
+    const request_ = await makeBooking(user.id, 30 * H, 'requested');
+    const started = await makeBooking(user.id, -10 * 60_000, 'confirmed'); // in progress
+    const past = await makeBooking(user.id, -48 * H, 'completed');
+    const theirs = await makeBooking(other.user.id, 24 * H, 'confirmed');
+
+    const res = await request(app)
+      .post('/api/bookings/cancel-all')
+      .set(auth(token))
+      .send({ reason: 'Unwell, clearing my week' });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ cancelled: 2 });
+
+    const statusOf = async (id: string) => (await Booking.findById(id))!;
+    for (const b of mine) {
+      const s = await statusOf(b.id);
+      expect(s.status).toBe('cancelled');
+      expect(s.cancelReason).toBe('Unwell, clearing my week');
+      expect(s.cancelledBy).toBe('creator');
+    }
+    expect((await statusOf(request_.id)).status).toBe('requested');
+    expect((await statusOf(started.id)).status).toBe('confirmed');
+    expect((await statusOf(past.id)).status).toBe('completed');
+    expect((await statusOf(theirs.id)).status).toBe('confirmed');
+
+    // Nothing left to cancel
+    const again = await request(app)
+      .post('/api/bookings/cancel-all')
+      .set(auth(token))
+      .send({ reason: 'Again' });
+    expect(again.body).toEqual({ cancelled: 0 });
+  });
+
+  it('limits to one day in the creator’s time zone when a date is given', async () => {
+    const { token, user } = await registerUser(app);
+    const day1 = await makeBooking(user.id, 24 * H, 'confirmed');
+    const day3 = await makeBooking(user.id, 72 * H, 'confirmed');
+    const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(
+      day1.startAt,
+    );
+    const res = await request(app)
+      .post('/api/bookings/cancel-all')
+      .set(auth(token))
+      .send({ date, reason: 'Doctor appointment' });
+    expect(res.body).toEqual({ cancelled: 1 });
+    expect((await Booking.findById(day1.id))!.status).toBe('cancelled');
+    expect((await Booking.findById(day3.id))!.status).toBe('confirmed');
+  });
+
+  it('requires a reason and auth, and validates the date', async () => {
+    const { token } = await registerUser(app);
+    const noReason = await request(app).post('/api/bookings/cancel-all').set(auth(token)).send({});
+    expect(noReason.status).toBe(400);
+    expect(noReason.body.error.details.fields).toHaveProperty('reason');
+    const badDate = await request(app)
+      .post('/api/bookings/cancel-all')
+      .set(auth(token))
+      .send({ reason: 'x', date: '19-12-2026' });
+    expect(badDate.status).toBe(400);
+    expect((await request(app).post('/api/bookings/cancel-all').send({ reason: 'x' })).status).toBe(
+      401,
+    );
+  });
+});
